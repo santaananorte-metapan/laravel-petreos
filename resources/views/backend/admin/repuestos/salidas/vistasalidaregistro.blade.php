@@ -6,8 +6,6 @@
     <h1>Registro de Salidas</h1>
 @stop
 
-@section('plugins.Datatables', true)
-@section('plugins.DatatablesPlugins', true)
 @section('plugins.Sweetalert2', true)
 
 @include('backend.urlglobal')
@@ -17,814 +15,664 @@
     <link href="{{ asset('css/select2.min.css') }}" type="text/css" rel="stylesheet">
     <link href="{{ asset('css/select2-bootstrap-5-theme.min.css') }}" type="text/css" rel="stylesheet">
 
-    <li class="nav-item dropdown">
-        <a href="#" class="nav-link" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
-            <i class="fas fa-cogs"></i>
-            <span class="d-none d-md-inline">
-                {{ Auth::guard('admin')->user()->nombre }}
-            </span>
-        </a>
-        <div class="dropdown-menu dropdown-menu-right">
-            <a href="{{ route('admin.perfil') }}" class="dropdown-item">
-                <i class="fas fa-user mr-2"></i>Editar Perfil
-            </a>
-        </div>
-    </li>
-
-    <li class="nav-item">
-        <form action="{{ route('admin.logout') }}" method="POST" class="d-inline">
-            @csrf
-            <button type="submit" class="nav-link btn btn-link border-0 bg-transparent">
-                <i class="fas fa-sign-out-alt"></i>
-                <span class="d-none d-md-inline">Cerrar Sesión</span>
-            </button>
-        </form>
-    </li>
+    @include('backend.nombreusuario')
 @endsection
 
 @section('content')
 
     <style>
-        table { table-layout: fixed; }
-
-        .cursor-pointer:hover {
-            cursor: pointer;
-            color: #401fd2;
-            font-weight: bold;
-        }
-
         *:focus { outline: none; }
-
-        #modalCantidad .modal-dialog { max-width: 95%; }
 
         .seccion-header {
             background: linear-gradient(135deg, #1a3a6b 0%, #2156af 100%);
             border-radius: 10px 10px 0 0;
             padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
         }
         .seccion-header h3 {
-            color: #fff;
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: .05em;
-            text-transform: uppercase;
-            margin: 0;
+            color: #fff; font-size: 14px; font-weight: 700;
+            letter-spacing: .05em; text-transform: uppercase; margin: 0;
         }
-
+        .seccion-header .contador {
+            background: rgba(255,255,255,.2); color: #fff; border-radius: 20px;
+            padding: 2px 12px; font-size: 12px; font-weight: 700;
+        }
         .card-info {
-            border: none;
-            border-radius: 10px;
-            box-shadow: 0 2px 18px rgba(33,86,175,.13);
-            margin-bottom: 20px;
+            border: none; border-radius: 10px;
+            box-shadow: 0 2px 18px rgba(33,86,175,.13); margin-bottom: 20px;
         }
-        .card-info .card-body { padding: 22px 24px; }
-
         .field-label {
-            font-size: 11px;
-            font-weight: 700;
-            color: #6b7a99;
-            text-transform: uppercase;
-            letter-spacing: .06em;
-            margin-bottom: 5px;
-            display: block;
+            font-size: 11px; font-weight: 700; color: #6b7a99;
+            text-transform: uppercase; letter-spacing: .06em;
+            margin-bottom: 5px; display: block;
         }
+        .field-label small { text-transform: none; font-weight: 400; }
 
-        .divider-azul {
-            border: none;
-            border-top: 2px solid #e8eef8;
-            margin: 18px 0;
+        /* ── Tablas ── */
+        #matriz { min-width: 760px; }
+        #matrizM { min-width: 620px; }
+        #tabla-existencias { min-width: 520px; }
+        #matriz thead th, #matrizM thead th, #tabla-existencias thead th {
+            background: #2f6bc9; color: #fff; font-size: 11px; font-weight: 700;
+            letter-spacing: .04em; text-transform: uppercase;
+            border-color: #2f6bc9; padding: 10px 12px; white-space: nowrap;
         }
+        #matriz tbody td, #matrizM tbody td, #tabla-existencias tbody td { vertical-align: middle; font-size: 14px; padding: 9px 12px; }
+        #matriz tbody td.celda-material { font-weight: 600; overflow-wrap: anywhere; }
 
-        #matriz thead tr th {
-            background: #2156af;
-            color: #fff;
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: .04em;
-            text-transform: uppercase;
-            border: none !important;
-            padding: 10px 12px;
-            white-space: nowrap;
+        /* ── Resultados del buscador ── */
+        .buscador-material { position: relative; }
+        .droplista { display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 9; }
+        .droplista .dropdown-menu {
+            position: static !important; float: none; width: 100% !important; max-height: 260px !important;
+            overflow-y: auto; margin: 2px 0 0; padding: 4px 0; box-shadow: 0 6px 18px rgba(16,24,40,.15);
         }
-        #matriz tbody tr { transition: background .15s; }
-        #matriz tbody tr:hover { background: #eef3ff !important; }
-        #matriz tbody td { vertical-align: middle; font-size: 13px; padding: 8px 10px; }
-
-        .btn-guardar-salida {
-            background: linear-gradient(135deg, #28a745, #1e7e34);
-            color: #fff;
-            border: none;
-            border-radius: 8px;
-            padding: 10px 28px;
-            font-weight: 400;
-            font-size: 14px;
-            letter-spacing: .03em;
-            box-shadow: 0 4px 14px rgba(40,167,69,.35);
-            transition: all .2s;
-        }
-        .btn-guardar-salida:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 6px 18px rgba(40,167,69,.45);
-            color: #fff;
-        }
+        .droplista hr { display: none; }
+        .droplista li { padding: 7px 12px; cursor: pointer; font-size: 14px; }
+        .droplista li:hover { background: #eaf0fb; }
+        .droplista .sin-resultados { padding: 10px 12px; color: #6c757d; }
     </style>
 
-    <div id="divcontenedor" style="display: none">
+    <div id="divcontenedor">
 
-        {{-- ══ SECCIÓN: INFORMACIÓN ══ --}}
-        <section class="content" style="margin-bottom: 0">
+        {{-- ══ Información de la salida ══ --}}
+        <section class="content">
             <div class="container-fluid">
-                <div class="card card-info" style="border-radius:10px">
-
+                <div class="card card-info">
                     <div class="seccion-header">
-                        <h3><i class="fas fa-info-circle mr-2"></i>Información de Salida</h3>
+                        <h3><i class="fas fa-info-circle mr-2"></i>Información de salida</h3>
                     </div>
-
                     <div class="card-body">
-
-                        {{-- Fila 1: Fecha + N. Talonario + Maestro Obra --}}
                         <div class="row">
-                            <div class="col-md-2">
-                                <div class="form-group">
-                                    <label class="field-label"><i class="fas fa-calendar-alt mr-1"></i>Fecha</label>
-                                    <input type="date" class="form-control" id="fecha">
-                                </div>
+                            <div class="col-md-3 form-group">
+                                <label class="field-label" for="fecha"><i class="fas fa-calendar-alt mr-1"></i>Fecha <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" id="fecha">
                             </div>
-                            <div class="col-md-2">
-                                <div class="form-group">
-                                    <label class="field-label">
-                                        <i class="fas fa-hashtag mr-1"></i>N. Talonario
-                                        <small style="text-transform:none; font-weight:400">(Opc.)</small>
-                                    </label>
-                                    <input type="text" class="form-control" autocomplete="off" maxlength="100" id="n_talonario" placeholder="Ej: 001">
-                                </div>
+                            <div class="col-md-3 form-group">
+                                <label class="field-label" for="n_talonario"><i class="fas fa-hashtag mr-1"></i>N. Talonario <small>(Opcional)</small></label>
+                                <input type="text" class="form-control" autocomplete="off" maxlength="100" id="n_talonario" placeholder="Ej: 001">
                             </div>
-                            <div class="col-md-8">
-                                <div class="form-group">
-                                    <label class="field-label">
-                                        <i class="fas fa-user mr-1"></i>Maestro Obra
-                                        <small style="text-transform:none; font-weight:400">(Opc.)</small>
-                                    </label>
-                                    <input type="text" class="form-control" autocomplete="off" maxlength="100" id="nombre_recibe" placeholder="Nombre de quien recibe…">
-                                </div>
+                            <div class="col-md-6 form-group">
+                                <label class="field-label" for="nombre_recibe"><i class="fas fa-user mr-1"></i>Maestro Obra <small>(Opcional)</small></label>
+                                <input type="text" class="form-control" autocomplete="off" maxlength="100" id="nombre_recibe" placeholder="Nombre de quien recibe…">
                             </div>
-                        </div>
-
-                        {{-- Fila 2: Código + No. Equipo + Motorista --}}
-                        <div class="row">
-                            <div class="col-md-3">
-                                <div class="form-group">
-                                    <label class="field-label">
-                                        <i class="fas fa-barcode mr-1"></i>Código
-                                        <small style="text-transform:none; font-weight:400">(Opc.)</small>
-                                    </label>
-                                    <input type="text" class="form-control" autocomplete="off" maxlength="100" id="codigo" placeholder="Ej: COD-001">
-                                </div>
+                            <div class="col-md-3 form-group">
+                                <label class="field-label" for="codigo"><i class="fas fa-barcode mr-1"></i>Código <small>(Opcional)</small></label>
+                                <input type="text" class="form-control" autocomplete="off" maxlength="100" id="codigo" placeholder="Ej: COD-001">
                             </div>
-                            <div class="col-md-3">
-                                <div class="form-group">
-                                    <label class="field-label">
-                                        <i class="fas fa-truck mr-1"></i>No. Equipo
-                                        <small style="text-transform:none; font-weight:400">(Opc.)</small>
-                                    </label>
-                                    <input type="text" class="form-control" autocomplete="off" maxlength="100" id="no_equipo" placeholder="Ej: EQ-042">
-                                </div>
+                            <div class="col-md-3 form-group">
+                                <label class="field-label" for="no_equipo"><i class="fas fa-truck mr-1"></i>No. Equipo <small>(Opcional)</small></label>
+                                <input type="text" class="form-control" autocomplete="off" maxlength="100" id="no_equipo" placeholder="Ej: EQ-042">
                             </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label class="field-label">
-                                        <i class="fas fa-id-badge mr-1"></i>Motorista
-                                        <small style="text-transform:none; font-weight:400">(Opc.)</small>
-                                    </label>
-                                    <input type="text" class="form-control" autocomplete="off" maxlength="100" id="motorista" placeholder="Nombre del motorista…">
-                                </div>
+                            <div class="col-md-6 form-group">
+                                <label class="field-label" for="motorista"><i class="fas fa-id-badge mr-1"></i>Motorista <small>(Opcional)</small></label>
+                                <input type="text" class="form-control" autocomplete="off" maxlength="100" id="motorista" placeholder="Nombre del motorista…">
+                            </div>
+                            <div class="col-12 form-group">
+                                <label class="field-label" for="descripcion"><i class="fas fa-align-left mr-1"></i>Descripción <small>(Opcional)</small></label>
+                                <input type="text" class="form-control" autocomplete="off" maxlength="800" id="descripcion" placeholder="Descripción de la salida…">
+                            </div>
+                            <div class="col-12 form-group mb-0">
+                                <label class="field-label" for="select-proyecto"><i class="fas fa-map-marker-alt mr-1"></i>Proyecto <span class="text-danger">*</span></label>
+                                <select class="form-control" id="select-proyecto" style="width: 100%">
+                                    <option value="" selected disabled>Seleccionar Proyecto</option>
+                                    @foreach($arrayProyectos as $sel)
+                                        <option value="{{ $sel->id }}">{{ $sel->nombre }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                         </div>
-
-                        {{-- Fila 3: Proyecto --}}
-                        <div class="row">
-                            <div class="col-md-12">
-                                <div class="form-group">
-                                    <label class="field-label"><i class="fas fa-map-marker-alt mr-1"></i>Proyecto</label>
-                                    <select class="form-control" id="select-proyecto">
-                                        <option value="0" selected disabled>Seleccionar Proyecto</option>
-                                        @foreach($arrayProyectos as $sel)
-                                            <option value="{{ $sel->id }}">{{ $sel->nombre }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-
-                        <hr class="divider-azul">
-
-                        {{-- Fila 4: Descripción + Botón --}}
-                        <div class="row align-items-end">
-                            <div class="col-md-8 mb-2">
-                                <label class="field-label">
-                                    <i class="fas fa-align-left mr-1"></i>Descripción
-                                    <small style="text-transform:none; font-weight:400">(Opcional)</small>
-                                </label>
-                                <input type="text" class="form-control" autocomplete="off"
-                                       maxlength="800" id="descripcion" placeholder="Descripción de la salida…">
-                            </div>
-                            <div class="col-md-4 mb-2 d-flex justify-content-end">
-                                <button type="button" id="botonaddmaterial" onclick="abrirModal()"
-                                        class="btn btn-primary btn-sm"
-                                        disabled
-                                        style="border-radius:6px; font-weight:400">
-                                    <i class="fas fa-search mr-1"></i> Buscar Material
-                                </button>
-                            </div>
-                        </div>
-
                     </div>
                 </div>
             </div>
         </section>
-        {{-- ══ SECCIÓN: DETALLE ══ --}}
+
+        {{-- ══ Detalle ══ --}}
         <section class="content">
             <div class="container-fluid">
                 <div class="card card-info">
-
-                    <div class="seccion-header" style="border-radius:10px 10px 0 0; display:flex; justify-content:space-between; align-items:center">
-                        <h3><i class="fas fa-list mr-2"></i>Detalle de Salida</h3>
-                        <span id="contador-filas" style="background:rgba(255,255,255,.2); color:#fff; border-radius:20px; padding:2px 12px; font-size:12px; font-weight:700">
-                            0 ítems
-                        </span>
+                    <div class="seccion-header">
+                        <h3><i class="fas fa-list mr-2"></i>Detalle de salida <span class="contador ml-2" id="contador-filas"></span></h3>
+                        <div class="text-right">
+                            <button type="button" id="btn-existencias" onclick="verExistencias()" class="btn btn-outline-light btn-sm mr-1">
+                                <i class="fas fa-boxes mr-1"></i> Ver Existencias
+                            </button>
+                            <button type="button" id="botonaddmaterial" onclick="abrirModal()" class="btn btn-light btn-sm">
+                                <i class="fas fa-plus mr-1"></i> Agregar Material
+                            </button>
+                        </div>
                     </div>
-
                     <div class="card-body p-0">
                         <div class="table-responsive">
-                            <table class="table table-bordered table-striped mb-0" id="matriz"
-                                   style="table-layout:fixed; width:100%">
+                            <table class="table table-bordered mb-0" id="matriz">
                                 <thead>
                                 <tr>
-                                    <th style="width:5%">#</th>
-                                    <th style="width:35%">Material</th>
-                                    <th style="width:15%">Salida</th>
-                                    <th style="width:10%">Opciones</th>
+                                    <th style="width: 50px" class="text-center">#</th>
+                                    <th>Material</th>
+                                    <th style="width: 110px">U/M</th>
+                                    <th style="width: 18%">Detalle</th>
+                                    <th style="width: 130px">Fecha Ingreso</th>
+                                    <th style="width: 110px" class="text-right">Salida</th>
+                                    <th style="width: 90px" class="text-center">Opciones</th>
                                 </tr>
                                 </thead>
                                 <tbody></tbody>
                             </table>
                         </div>
                     </div>
-
-                    <div class="d-flex justify-content-center gap-2 mt-3" style="margin: 10px; padding-bottom: 15px">
-                        <button type="button"
-                                class="btn btn-warning"
-                                style="border-radius:6px; padding:6px 14px; font-weight:400; font-size:12px; color:#333;"
-                                onclick="generarPdfTalonario()">
-                            <i class="fas fa-file-pdf mr-1"></i>Generar PDF
+                    <div class="card-body text-right">
+                        <button type="button" class="btn btn-outline-secondary mr-2" id="btn-pdf" onclick="generarPdfTalonario()">
+                            <i class="fas fa-file-pdf mr-1"></i> Generar PDF
                         </button>
-
-                        <button type="button"
-                                class="btn-guardar-salida"
-                                style="border-radius:6px; padding:6px 14px; font-size:12px; margin-left: 15px"
-                                onclick="preguntaGuardar()">
-                            <i class="fas fa-save mr-1"></i>Guardar
+                        <button type="button" class="btn btn-success" id="btn-guardar" onclick="preguntaGuardar()">
+                            <i class="fas fa-save mr-1"></i> Guardar Salida
                         </button>
                     </div>
-
                 </div>
             </div>
         </section>
 
-        {{-- ══ MODAL: BUSCAR MATERIAL ══ --}}
-        <div class="modal fade" id="modalRepuesto">
-            <div class="modal-dialog modal-xl">
+        {{-- ══ Modal: existencias del proyecto ══ --}}
+        <div class="modal fade" id="modalExistencias">
+            <div class="modal-dialog modal-lg modal-dialog-scrollable">
                 <div class="modal-content">
-                    <div class="modal-header" style="background:#2156af">
-                        <h4 class="modal-title" style="color:#fff"><i class="fas fa-search mr-2"></i>Buscar Material</h4>
-                        <button type="button" class="close" data-dismiss="modal" style="color:#fff">
-                            <span>&times;</span>
+                    <div class="modal-header" style="background: #2156af">
+                        <h4 class="modal-title" style="color: #fff"><i class="fas fa-boxes mr-2"></i>Existencias del Proyecto</h4>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar" style="color: #fff">
+                            <span aria-hidden="true">&times;</span>
                         </button>
                     </div>
                     <div class="modal-body">
-                        <form id="formulario-repuesto">
-                            <div class="card-body">
-                                <div class="form-group">
-                                    <label class="field-label">
-                                        Material — Regresa: Nombre / Unidad de Medida
-                                        <span class="badge badge-success ml-1">Solo con inventario del mismo proyecto</span>
-                                    </label>
-                                    <table class="table" id="matriz-busqueda">
-                                        <tbody>
-                                        <tr>
-                                            <td>
-                                                <input id="inputBuscador" autocomplete="off"
-                                                       class="form-control" style="width:100%"
-                                                       onkeyup="buscarMaterial(this)"
-                                                       maxlength="300" type="text"
-                                                       placeholder="Escribir nombre del material…">
-                                                <div class="droplista" id="midropmenu"
-                                                     style="position:absolute; z-index:9; width:95% !important"></div>
-                                            </td>
-                                        </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <div id="tablaRepuesto"></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </form>
+                        <p class="font-weight-bold mb-2" id="existencias-proyecto"></p>
+                        <input type="text" class="form-control mb-2" id="filtro-existencias" autocomplete="off"
+                               placeholder="Filtrar por nombre…" aria-label="Filtrar por nombre">
+                        <p class="text-muted small mb-2" id="existencias-resumen"></p>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm mb-0" id="tabla-existencias">
+                                <thead>
+                                <tr>
+                                    <th>Material</th>
+                                    <th style="width: 110px">U/M</th>
+                                    <th style="width: 110px" class="text-right">Disponible</th>
+                                    <th style="width: 100px" class="text-center">Opciones</th>
+                                </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
                     </div>
                 </div>
             </div>
         </div>
 
-        {{-- ══ MODAL: CANTIDAD / SALIDA DE MATERIAL ══ --}}
-        <div class="modal fade" id="modalCantidad">
-            <div class="modal-dialog modal-xl">
+        {{-- ══ Modal: buscar material y elegir cantidades ══ --}}
+        <div class="modal fade" id="modalRepuesto" data-backdrop="static">
+            <div class="modal-dialog modal-lg">
                 <div class="modal-content">
-                    <div class="modal-header" style="background:#1a3a6b">
-                        <h4 class="modal-title" style="color:#fff"><i class="fas fa-boxes mr-2"></i>Salida de Material</h4>
-                        <button type="button" class="close" data-dismiss="modal" style="color:#fff">
-                            <span>&times;</span>
+                    <div class="modal-header" style="background: #2156af">
+                        <h4 class="modal-title" style="color: #fff"><i class="fas fa-box-open mr-2"></i>Agregar Material</h4>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar" style="color: #fff">
+                            <span aria-hidden="true">&times;</span>
                         </button>
                     </div>
-                    <div class="modal-body">
-                        <form id="formulario-material">
-                            <div class="card-body">
-                                <div class="row">
-                                    <div class="col-md-12">
-
-                                        <input type="hidden" id="id-material-seleccionado">
-
-                                        <div class="form-row mb-3">
-                                            <div class="col-md-9">
-                                                <label class="field-label">Material</label>
-                                                <input type="text" disabled class="form-control" id="info-material">
-                                            </div>
-                                            <div class="col-md-3">
-                                                <label class="field-label">U/M</label>
-                                                <input type="text" disabled class="form-control" id="info-medida">
-                                            </div>
-                                        </div>
-
-                                        <hr class="divider-azul">
-
-                                        <div class="table-responsive">
-                                            <table class="table table-bordered table-sm" id="matrizM">
-                                                <thead>
-                                                <tr>
-                                                    <th>Fecha Ingreso</th>
-                                                    <th>Detalle</th>
-                                                    <th>Valor</th>
-                                                    <th>Cant. Actual</th>
-                                                    <th>Cant. Salida</th>
-                                                </tr>
-                                                </thead>
-                                                <tbody></tbody>
-                                            </table>
-                                        </div>
-
-                                    </div>
+                    <form id="formulario-repuesto" onsubmit="event.preventDefault(); agregarAlDetalle();">
+                        <div class="modal-body">
+                            <div class="form-group">
+                                <label class="field-label" for="inputBuscador">Material <small>(solo los disponibles en el proyecto)</small></label>
+                                <div class="buscador-material">
+                                    <input id="inputBuscador" type="text" class="form-control" autocomplete="off" maxlength="300"
+                                           placeholder="Escriba el nombre y elija de la lista…">
+                                    <div class="droplista"></div>
                                 </div>
                             </div>
-                        </form>
-                    </div>
-                    <div class="modal-footer justify-content-between">
-                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
-                        <button type="button"
-                                class="btn btn-success"
-                                style="font-weight:400; border-radius:6px"
-                                onclick="agregarAlDetalle()">
-                            <i class="fas fa-plus mr-1"></i> Agregar al Detalle
-                        </button>
-                    </div>
+
+                            <div id="bloque-lotes" style="display: none">
+                                <p class="mb-2"><strong id="info-material"></strong> <span class="text-muted" id="info-medida"></span></p>
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-sm mb-0" id="matrizM">
+                                        <thead>
+                                        <tr>
+                                            <th>Fecha Ingreso</th>
+                                            <th>Detalle</th>
+                                            <th class="text-right">Valor</th>
+                                            <th class="text-right">Disponible</th>
+                                            <th style="width: 140px">Cant. Salida</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div id="aviso-lotes" class="text-center text-muted py-4"></div>
+                        </div>
+                        <div class="modal-footer justify-content-between">
+                            <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
+                            <button type="submit" class="btn btn-primary" id="btn-agregar" formnovalidate><i class="fas fa-plus mr-1"></i> Agregar</button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
 
-    </div>{{-- fin #divcontenedor --}}
+    </div>
 
 @stop
+
 @section('js')
 
-    <script src="{{ asset('js/jquery.dataTables.js') }}" type="text/javascript"></script>
-    <script src="{{ asset('js/dataTables.bootstrap4.js') }}" type="text/javascript"></script>
     <script src="{{ asset('js/toastr.min.js') }}" type="text/javascript"></script>
     <script src="{{ asset('js/axios.min.js') }}" type="text/javascript"></script>
     <script src="{{ asset('js/sweetalert2.all.min.js') }}"></script>
     <script src="{{ asset('js/alertaPersonalizada.js') }}"></script>
     <script src="{{ asset('js/select2.min.js') }}" type="text/javascript"></script>
-    <script src="{{ asset('js/bootstrap-input-spinner.js') }}" type="text/javascript"></script>
-    <script src="{{ asset('js/custom-editors.js') }}" type="text/javascript"></script>
-
-    <script type="text/javascript">
-        $(document).ready(function () {
-            document.getElementById("divcontenedor").style.display = "block";
-
-            var hoy = new Date();
-            document.getElementById('fecha').value = hoy.toJSON().slice(0, 10);
-
-            window.seguroBuscador = true;
-
-            $(document).click(function () { $(".droplista").hide(); });
-
-            $('#select-proyecto').select2({
-                theme: "bootstrap-5",
-                language: { noResults: function () { return "Búsqueda no encontrada"; } }
-            });
-
-            $('#select-proyecto').on('change', function () {
-                var val = $(this).val();
-
-                $('#botonaddmaterial').prop('disabled', !val || val === '0');
-
-                // Limpiar tabla y contador al cambiar proyecto
-                $('#matriz tbody tr').remove();
-                actualizarContador();
-
-                $('#select-proyecto').select2('close');
-            });
-        });
-    </script>
 
     <script>
+        var AYUDA_LOTES = 'Busque un material para ver sus ingresos disponibles.';
 
-        // ── Helper: leer campos del encabezado ───────────────────────────
-        function getCamposEncabezado() {
-            return {
-                fecha:         document.getElementById('fecha').value,
-                proyecto:      document.getElementById('select-proyecto').value,
-                descripcion:   document.getElementById('descripcion').value,
-                nTalonario:    document.getElementById('n_talonario').value,
-                nombre:        document.getElementById('nombre_recibe').value,
-                noEquipo:      document.getElementById('no_equipo').value,
-                motorista:     document.getElementById('motorista').value,
-                codigo:        document.getElementById('codigo').value,
-            };
+        var filas = [];             // salidas agregadas: { idLote, nombre, medida, detalle, fecha, cantidad }
+        var lotes = [];             // ingresos del material elegido en la ventana
+        var material = null;        // { nombre, medida } del material elegido
+        var proyectoActual = null;
+        var existencias = [];       // materiales con existencias del proyecto: { id, nombre, medida, disponible }
+        var numeroExistencias = 0;
+        var esperaBusqueda = null, numeroBusqueda = 0;
+
+        $(function () {
+            var hoy = new Date();
+            // Fecha local (toJSON usa UTC y por la noche daría el día siguiente)
+            $('#fecha').val(hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0'));
+
+            $('#select-proyecto').select2({
+                theme: 'bootstrap-5',
+                language: { noResults: function () { return 'Búsqueda no encontrada'; } }
+            }).on('change', cambiarProyecto);
+
+            $('#inputBuscador').on('input', buscarMaterial);
+            $(document).on('click', function () { $('.droplista').hide(); });
+            $('#modalRepuesto').on('shown.bs.modal', function () {
+                document.querySelector(lotes.length ? '#matrizM input' : '#inputBuscador').focus();
+            });
+            $('#filtro-existencias').on('input', pintarExistencias);
+
+            pintarTabla();
+        });
+
+        function escapar(texto) {
+            return $('<div>').text(texto == null ? '' : texto).html();
         }
 
-        // ── Abrir modal buscador ──────────────────────────────────────────
+        function textoItems() {
+            return filas.length + (filas.length === 1 ? ' ítem' : ' ítems');
+        }
+
+        // ── Proyecto ──────────────────────────────────────────────
+        // El detalle es del proyecto elegido: al cambiarlo se vacía, avisando antes
+        function cambiarProyecto() {
+            var nuevo = $('#select-proyecto').val();
+            if (nuevo === proyectoActual) return;
+
+            if (!filas.length) { proyectoActual = nuevo; pintarTabla(); return; }
+
+            Swal.fire({
+                title: '¿Cambiar de proyecto?',
+                text: 'Se quitarán los materiales agregados (' + textoItems() + ')',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#2156af',
+                cancelButtonColor: '#6c757d',
+                cancelButtonText: 'Cancelar',
+                confirmButtonText: 'Sí, cambiar'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    proyectoActual = nuevo;
+                    filas = [];
+                    pintarTabla();
+                } else {
+                    $('#select-proyecto').val(proyectoActual).trigger('change.select2');
+                }
+            });
+        }
+
+        // ── Existencias del proyecto ──────────────────────────────
+        function verExistencias() {
+            if (!proyectoActual) { toastr.error('Seleccione un proyecto primero'); return; }
+
+            var numero = ++numeroExistencias;
+            existencias = [];
+            $('#filtro-existencias').val('');
+            $('#existencias-proyecto').text($('#select-proyecto option:selected').text());
+            $('#existencias-resumen').text('');
+            $('#tabla-existencias tbody').html('<tr><td colspan="4" class="text-center text-muted py-4">Cargando…</td></tr>');
+            $('#modalExistencias').modal('show');
+
+            axios.post(urlAdmin + '/admin/salida/existencias', { id_proyecto: proyectoActual })
+                .then(function (response) {
+                    if (numero !== numeroExistencias) return;
+                    if (response.data.success !== 1) throw new Error();
+                    existencias = response.data.materiales;
+                    pintarExistencias();
+                })
+                .catch(function () {
+                    if (numero !== numeroExistencias) return;
+                    $('#modalExistencias').modal('hide');
+                    toastr.error('Error al cargar las existencias');
+                });
+        }
+
+        function pintarExistencias() {
+            var filtro = $('#filtro-existencias').val().trim().toLowerCase();
+
+            var visibles = existencias.filter(function (m) { return m.nombre.toLowerCase().includes(filtro); });
+
+            $('#existencias-resumen').text(visibles.length + (visibles.length === 1 ? ' material' : ' materiales') + ' con existencias' +
+                (filas.length ? '. Ya se descontó lo agregado al detalle.' : ''));
+
+            $('#tabla-existencias tbody').html(visibles.map(function (m) {
+                var libre = filas.reduce(function (resto, f) {
+                    return f.idMaterial == m.id ? resto - f.cantidad : resto;
+                }, Number(m.disponible));
+
+                return '<tr>' +
+                    '<td class="font-weight-bold" style="overflow-wrap: anywhere">' + escapar(m.nombre) + '</td>' +
+                    '<td>' + escapar(m.medida) + '</td>' +
+                    '<td class="text-right font-weight-bold">' + libre.toLocaleString('en-US') + '</td>' +
+                    '<td class="text-center"><button type="button" class="btn btn-primary btn-xs" onclick="agregarDesdeExistencias(' + Number(m.id) + ')"' +
+                    (libre > 0 ? '' : ' disabled') + '><i class="fas fa-plus"></i> Agregar</button></td></tr>';
+            }).join('') || '<tr><td colspan="4" class="text-center text-muted py-4">' +
+                (existencias.length ? 'Ningún material coincide con el filtro.' : 'Este proyecto no tiene material disponible.') + '</td></tr>');
+        }
+
+        // Pasa a la ventana de agregar con el material ya elegido
+        function agregarDesdeExistencias(id) {
+            var m = existencias.find(function (x) { return x.id == id; });
+            $('#modalExistencias').one('hidden.bs.modal', function () {
+                abrirModal();
+                cargarMaterial(m.id, m.nombre + (m.medida ? ' (' + m.medida + ')' : ''));
+            }).modal('hide');
+        }
+
+        // ── Ventana de agregar ────────────────────────────────────
+        function limpiarVentana() {
+            clearTimeout(esperaBusqueda);
+            numeroBusqueda++;
+            $('#inputBuscador').val('');
+            $('.droplista').hide().empty();
+            mostrarLotes([], AYUDA_LOTES);
+        }
+
         function abrirModal() {
-            document.getElementById('tablaRepuesto').innerHTML = "";
-            document.getElementById("formulario-repuesto").reset();
+            if (!proyectoActual) { toastr.error('Seleccione un proyecto primero'); return; }
+            limpiarVentana();
             $('#modalRepuesto').modal('show');
         }
 
-        // ── Validar teclas numéricas ──────────────────────────────────────
-        function validateInput(event) {
-            const key = event.key;
-            if (["Backspace","ArrowLeft","ArrowRight","Delete","Tab"].includes(key)) return true;
-            if (key === "e" || key === "E" || key === "-" || isNaN(Number(key))) return false;
+        function buscarMaterial() {
+            clearTimeout(esperaBusqueda);
+            var numero = ++numeroBusqueda;
+            var texto = $('#inputBuscador').val().trim();
+            mostrarLotes([], AYUDA_LOTES);
+
+            if (!texto) { $('.droplista').hide().empty(); return; }
+
+            esperaBusqueda = setTimeout(function () {
+                axios.post(urlAdmin + '/admin/buscar/material/disponible', { query: texto, id_proyecto: proyectoActual }, { timeout: 10000 })
+                    .then(function (response) {
+                        if (numero !== numeroBusqueda) return; // ya hay una búsqueda más nueva
+                        $('.droplista').html(response.data || '<div class="dropdown-menu d-block"><div class="sin-resultados">No hay materiales disponibles con ese nombre en el proyecto</div></div>').show();
+                    })
+                    .catch(function () {
+                        if (numero === numeroBusqueda) toastr.error('No se pudo completar la búsqueda. Intente de nuevo.');
+                    });
+            }, 300);
+        }
+
+        // La llama cada resultado de la lista
+        function modificarValor(elemento) {
+            cargarMaterial(elemento.id, $(elemento).text().trim().replace(/ - Disponible: \S+$/, ''));
+        }
+
+        // Carga los ingresos del material que tienen existencias
+        function cargarMaterial(id, texto) {
+            clearTimeout(esperaBusqueda);
+            var numero = ++numeroBusqueda;
+            $('#inputBuscador').val(texto);
+            $('.droplista').hide();
+            mostrarLotes([], 'Cargando…');
+
+            var formData = new FormData();
+            formData.append('id', id);
+            formData.append('id_proyecto', proyectoActual);
+
+            axios.post(urlAdmin + '/admin/buscar/material/disponibilidad', formData)
+                .then(function (response) {
+                    if (numero !== numeroBusqueda) return;
+                    if (response.data.success !== 1) { mostrarLotes([], AYUDA_LOTES); toastr.error('Error al cargar material'); return; }
+
+                    material = { id: id, nombre: response.data.nombreMaterial, medida: response.data.nombreMedida };
+
+                    // Descontar lo que ya está en el detalle
+                    var disponibles = response.data.arrayIngreso.map(function (lote) {
+                        var agregada = filas.find(function (f) { return f.idLote == lote.id; });
+                        lote.libre = Number(lote.cantidadActual) - (agregada ? agregada.cantidad : 0);
+                        return lote;
+                    }).filter(function (lote) { return lote.libre > 0; });
+
+                    mostrarLotes(disponibles, 'No queda más material disponible para agregar.');
+                    if (disponibles.length) document.querySelector('#matrizM input').focus();
+                })
+                .catch(function () {
+                    if (numero !== numeroBusqueda) return;
+                    mostrarLotes([], AYUDA_LOTES);
+                    toastr.error('Error al cargar material');
+                });
+        }
+
+        function mostrarLotes(lista, aviso) {
+            lotes = lista;
+            $('#bloque-lotes').toggle(lista.length > 0);
+            $('#aviso-lotes').toggle(!lista.length).text(aviso);
+            $('#btn-agregar').prop('disabled', !lista.length);
+            if (!lista.length) { $('#matrizM tbody').empty(); return; }
+
+            $('#info-material').text(material.nombre);
+            $('#info-medida').text(material.medida ? '(' + material.medida + ')' : '');
+            $('#matrizM tbody').html(lista.map(function (lote) {
+                return '<tr>' +
+                    '<td>' + escapar(lote.fechaIngreso) + '</td>' +
+                    '<td>' + (lote.codigo ? escapar(lote.codigo) : '<span class="text-muted">—</span>') + '</td>' +
+                    '<td class="text-right">' + escapar(lote.precioFormat) + '</td>' +
+                    '<td class="text-right font-weight-bold">' + lote.libre.toLocaleString('en-US') + '</td>' +
+                    '<td><input type="number" class="form-control form-control-sm" min="1" step="1" max="' + lote.libre + '" ' +
+                    'placeholder="0" aria-label="Cantidad de salida"></td></tr>';
+            }).join(''));
+        }
+
+        // ── Agregar y quitar materiales ───────────────────────────
+        function agregarAlDetalle() {
+            if (!lotes.length) return;
+
+            var nuevas = [], error = null;
+
+            $('#matrizM tbody input').each(function (i) {
+                $(this).removeClass('is-invalid');
+                var valor = this.value.trim(), lote = lotes[i];
+                if (valor === '' && !this.validity.badInput) return;
+
+                var mensaje = null;
+                if (!/^\d+$/.test(valor) || Number(valor) <= 0) mensaje = 'la cantidad debe ser un entero mayor que cero';
+                else if (Number(valor) > lote.libre) mensaje = 'solo hay ' + lote.libre + ' disponibles';
+
+                if (mensaje) {
+                    $(this).addClass('is-invalid');
+                    error = error || 'Fila #' + (i + 1) + ': ' + mensaje;
+                    return;
+                }
+                nuevas.push({ lote: lote, cantidad: Number(valor) });
+            });
+
+            if (error) { toastr.error(error); return; }
+            if (!nuevas.length) { toastr.error('Escriba al menos una cantidad de salida'); return; }
+
+            nuevas.forEach(function (n) {
+                var existente = filas.find(function (f) { return f.idLote == n.lote.id; });
+                if (existente) { existente.cantidad += n.cantidad; return; }
+                filas.push({
+                    idLote: n.lote.id,
+                    idMaterial: material.id,
+                    nombre: material.nombre,
+                    medida: material.medida,
+                    detalle: n.lote.codigo,
+                    fecha: n.lote.fechaIngreso,
+                    cantidad: n.cantidad
+                });
+            });
+
+            pintarTabla();
+            toastr.success('Agregado al detalle');
+            limpiarVentana();
+            document.getElementById('inputBuscador').focus();
+        }
+
+        function borrarFila(indice) {
+            filas.splice(indice, 1);
+            pintarTabla();
+        }
+
+        function pintarTabla() {
+            var html = filas.map(function (f, i) {
+                return '<tr>' +
+                    '<td class="text-center text-muted">' + (i + 1) + '</td>' +
+                    '<td class="celda-material">' + escapar(f.nombre) + '</td>' +
+                    '<td>' + escapar(f.medida) + '</td>' +
+                    '<td>' + (f.detalle ? escapar(f.detalle) : '<span class="text-muted">—</span>') + '</td>' +
+                    '<td>' + escapar(f.fecha) + '</td>' +
+                    '<td class="text-right font-weight-bold">' + f.cantidad.toLocaleString('en-US') + '</td>' +
+                    '<td class="text-center"><button type="button" class="btn btn-danger btn-xs" onclick="borrarFila(' + i + ')">' +
+                    '<i class="fas fa-trash"></i> Borrar</button></td></tr>';
+            }).join('');
+
+            $('#matriz tbody').html(html || '<tr><td colspan="7" class="text-center text-muted py-5">' +
+                '<i class="fas fa-box-open fa-2x mb-2 d-block"></i>' +
+                (proyectoActual ? 'Aún no hay materiales. Use «Agregar Material».' : 'Seleccione un proyecto para agregar materiales.') +
+                '</td></tr>');
+            $('#contador-filas').text(textoItems());
+            $('#btn-guardar, #btn-pdf').prop('disabled', !filas.length);
+        }
+
+        // ── Guardar ───────────────────────────────────────────────
+        function datosCompletos() {
+            if (!$('#fecha').val()) { toastr.error('Fecha es requerida'); return false; }
+            if (!proyectoActual) { toastr.error('Seleccione un proyecto'); return false; }
+            if (!filas.length) { toastr.error('Agregue al menos un material'); return false; }
             return true;
         }
 
-        // ── Buscar material (buscador con dropdown) ───────────────────────
-        function buscarMaterial(e) {
-            if (seguroBuscador) {
-                seguroBuscador = false;
-                var row   = $(e).closest('tr');
-                var texto = e.value;
-                var idProyecto = $('#select-proyecto').val();
-
-                axios.post(urlAdmin + '/admin/buscar/material/disponible', {
-                    'query': texto,
-                    'id_proyecto': idProyecto
-                })
-                    .then((response) => {
-                        seguroBuscador = true;
-                        $(row).each(function () {
-                            $(this).find(".droplista").fadeIn();
-                            $(this).find(".droplista").html(response.data);
-                        });
-                    })
-                    .catch(() => { seguroBuscador = true; });
-            }
-        }
-
-        // ── Seleccionar material → abrir modal cantidades ─────────────────
-        function modificarValor(edrop) {
-            openLoading();
-            var formData = new FormData();
-            formData.append('id', edrop.id);
-            formData.append('id_proyecto', $('#select-proyecto').val());
-            $("#matrizM tbody tr").remove();
-
-            axios.post(urlAdmin + '/admin/buscar/material/disponibilidad', formData)
-                .then((response) => {
-                    closeLoading();
-                    if (response.data.success === 1) {
-
-                        if (response.data.disponible === 1) {
-                            toastr.info('NO HAY INVENTARIO DISPONIBLE');
-                            return;
-                        }
-
-                        $('#id-material-seleccionado').val(edrop.id);
-                        $('#info-material').val(response.data.nombreMaterial);
-                        $('#info-medida').val(response.data.nombreMedida);
-
-                        $.each(response.data.arrayIngreso, function (key, val) {
-                            var markup = "<tr>" +
-                                "<td><input disabled value='" + val.fechaIngreso + "' class='form-control form-control-sm' type='text'></td>" +
-                                "<td><input disabled value='" + (val.codigo ?? '') + "' class='form-control form-control-sm' type='text'></td>" +
-                                "<td><input disabled value='" + val.precioFormat + "' class='form-control form-control-sm' type='text'></td>" +
-                                "<td>" +
-                                "<input name='arrayCantidadActual[]' disabled " +
-                                "data-cantidadActualFila='" + val.cantidadActual + "' " +
-                                "value='" + val.cantidadActual + "' class='form-control form-control-sm' type='number'>" +
-                                "</td>" +
-                                "<td>" +
-                                "<input class='form-control form-control-sm' " +
-                                "data-idfilaentradadetalle='" + val.id + "' " +
-                                "name='arrayCantidadSalida[]' min='0' max='" + val.cantidadActual + "' type='number' " +
-                                "onkeydown=\"return validateInput(event);\" " +
-                                "oninput=\"validateCantidadSalida(this, " + val.cantidadActual + ");\">" +
-                                "</td>" +
-                                "</tr>";
-
-                            $("#matrizM tbody").append(markup);
-                        });
-
-                        $('#modalCantidad').modal('show');
-                    } else {
-                        toastr.error('Error al cargar material');
-                    }
-                })
-                .catch(() => { toastr.error('Error'); closeLoading(); });
-        }
-
-        // ── Agregar filas al detalle ──────────────────────────────────────
-        function agregarAlDetalle() {
-            var arrayIdEntradaDetalle = $("input[name='arrayCantidadSalida[]']").map(function () { return $(this).attr("data-idfilaentradadetalle"); }).get();
-            var arrayCantidadSalida   = $("input[name='arrayCantidadSalida[]']").map(function () { return $(this).val(); }).get();
-            var arrayCantidadActual   = $("input[name='arrayCantidadActual[]']").map(function () { return $(this).attr("data-cantidadActualFila"); }).get();
-
-            colorBlancoTabla();
-            var habraSalida = true;
-
-            for (var a = 0; a < arrayCantidadSalida.length; a++) {
-                var filaCantidad           = arrayCantidadSalida[a];
-                var infoFilaCantidadActual = arrayCantidadActual[a];
-
-                if (filaCantidad !== '') {
-                    if (filaCantidad <= 0) {
-                        colorRojoTabla(a);
-                        alertaMensaje('info', 'Error', 'Fila #' + (a + 1) + ": No se permite cero");
-                        return;
-                    }
-                    habraSalida = false;
-                }
-                if (filaCantidad > Number(infoFilaCantidadActual)) {
-                    colorRojoTabla(a);
-                    alertaMensaje('info', 'Error', 'Fila #' + (a + 1) + ": Supera cantidad actual");
-                    return;
-                }
-            }
-
-            if (habraSalida) { toastr.error('Registrar mínimo 1 salida'); return; }
-
-            var nombreTexto = document.getElementById('info-material').value;
-            var nFilas      = $('#matriz >tbody >tr').length;
-
-            for (var z = 0; z < arrayCantidadSalida.length; z++) {
-                var fc = arrayCantidadSalida[z];
-                if (fc !== '' && fc != 0) {
-                    nFilas++;
-
-                    var markup = "<tr>" +
-                        "<td><p id='fila" + nFilas + "' class='form-control' style='max-width:55px'>" + nFilas + "</p></td>" +
-                        "<td>" +
-                        "<input name='idmaterialArray[]' type='hidden' data-idmaterialArray='" + arrayIdEntradaDetalle[z] + "'>" +
-                        "<input disabled value='" + nombreTexto + "' class='form-control form-control-sm' type='text'>" +
-                        "</td>" +
-                        "<td><input name='salidaArray[]' disabled data-cantidadSalida='" + fc + "' value='" + fc + "' class='form-control form-control-sm' type='text'></td>" +
-                        "<td><button type='button' class='btn btn-danger btn-block btn-sm' onclick='borrarFila(this)'>Borrar</button></td>" +
-                        "</tr>";
-
-                    $("#matriz tbody").append(markup);
-                }
-            }
-
-            actualizarContador();
-            $('#modalCantidad').modal('hide');
-            document.getElementById('inputBuscador').value = '';
-
-            toastr.success("Agregado");
-        }
-
-        // ── Preguntar antes de guardar ────────────────────────────────────
         function preguntaGuardar() {
-            colorBlancoTabla();
+            if (!datosCompletos()) return;
+
             Swal.fire({
-                title: '¿Guardar Salida?',
+                title: '¿Guardar salida?',
+                text: textoItems() + ' en el detalle',
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#28a745',
-                cancelButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
                 cancelButtonText: 'Cancelar',
                 confirmButtonText: 'Sí, guardar'
-            }).then((result) => { if (result.isConfirmed) guardarSalida(); });
+            }).then(function (result) {
+                if (result.isConfirmed) guardarSalida();
+            });
         }
 
-        // ── Guardar salida ────────────────────────────────────────────────
+        function avisoServidor(titulo, html) {
+            Swal.fire({ title: titulo, html: html, icon: 'warning', confirmButtonColor: '#2156af', confirmButtonText: 'Entendido' });
+        }
+
         function guardarSalida() {
-            var c = getCamposEncabezado();
-
-            if (!c.fecha)                          { toastr.error('Fecha es requerida');     return; }
-            if (!c.proyecto || c.proyecto === '0') { toastr.error('Seleccione un Proyecto'); return; }
-
-            if ($('#matriz > tbody > tr').length <= 0) {
-                toastr.error('Debe agregar al menos un ítem de salida');
-                return;
-            }
-
-            var reglaEntero      = /^[0-9]\d*$/;
-            var idEntradaDetalle = $("input[name='idmaterialArray[]']").map(function () { return $(this).attr("data-idmaterialArray"); }).get();
-            var salidaCantidad   = $("input[name='salidaArray[]']").map(function ()     { return $(this).attr("data-cantidadSalida"); }).get();
-
-            for (var a = 0; a < idEntradaDetalle.length; a++) {
-                var ic = salidaCantidad[a];
-                if (!ic)                    { colorRojoTabla(a); toastr.error('Fila #' + (a+1) + ' — Cantidad requerida');           return; }
-                if (!ic.match(reglaEntero)) { colorRojoTabla(a); toastr.error('Fila #' + (a+1) + ' — Debe ser entero positivo');     return; }
-                if (ic <= 0)                { colorRojoTabla(a); toastr.error('Fila #' + (a+1) + ' — No puede ser cero o negativo'); return; }
-                if (ic > 1000000)           { colorRojoTabla(a); toastr.error('Fila #' + (a+1) + ' — Máximo 1,000,000');             return; }
-            }
-
-            var contenedorArray = [];
-            for (var p = 0; p < salidaCantidad.length; p++) {
-                contenedorArray.push({
-                    infoIdEntradaDeta: idEntradaDetalle[p],
-                    infoCantidad:      salidaCantidad[p],
-                });
-            }
+            var formData = new FormData();
+            formData.append('fecha', $('#fecha').val());
+            formData.append('proyecto', proyectoActual);
+            formData.append('descripcion', $('#descripcion').val());
+            formData.append('fichaNombre', $('#nombre_recibe').val());
+            formData.append('fichaTalonario', $('#n_talonario').val());
+            formData.append('fichaNoEquipo', $('#no_equipo').val());
+            formData.append('fichaMotorista', $('#motorista').val());
+            formData.append('fichaCodigo', $('#codigo').val());
+            formData.append('contenedorArray', JSON.stringify(filas.map(function (f) {
+                return { infoIdEntradaDeta: f.idLote, infoCantidad: f.cantidad };
+            })));
 
             openLoading();
-            var formData = new FormData();
-            formData.append('fecha',           c.fecha);
-            formData.append('proyecto',        c.proyecto);
-            formData.append('descripcion',     c.descripcion);
-            formData.append('contenedorArray', JSON.stringify(contenedorArray));
-            formData.append('fichaNombre',     c.nombre);
-            formData.append('fichaTalonario',  c.nTalonario);
-            formData.append('fichaNoEquipo',   c.noEquipo);       // 👈 nuevo
-            formData.append('fichaMotorista',  c.motorista);      // 👈 nuevo
-            formData.append('fichaCodigo',     c.codigo);         // 👈 nuevo
-
             axios.post(urlAdmin + '/admin/salida/guardar', formData)
-                .then((response) => {
+                .then(function (response) {
                     closeLoading();
-                    if      (response.data.success === 1)  { toastr.error('Se requiere ítem de salida'); }
-                    else if (response.data.success === 2) {
+                    var r = response.data;
+
+                    if (r.success === 10) {
                         Swal.fire({
-                            title: 'Cantidad no disponible',
-                            html:
-                                '<b>' + response.data.nombre_material + '</b><br><br>' +
-                                'Solicitado: <b>' + response.data.cantidad_pedida + '</b><br>' +
-                                'Disponible: <b>' + response.data.disponible + '</b>',
-                            icon: 'warning',
-                            confirmButtonColor: '#d33',
-                            confirmButtonText: 'Entendido'
-                        });
+                            title: 'Salida Registrada',
+                            icon: 'success',
+                            allowOutsideClick: false,
+                            confirmButtonColor: '#28a745',
+                            confirmButtonText: 'Aceptar'
+                        }).then(function (result) { if (result.isConfirmed) location.reload(); });
+                    } else if (r.success === 2) {
+                        avisoServidor('Cantidad no disponible',
+                            '<b>' + escapar(r.nombre_material) + '</b><br><br>' +
+                            'Solicitado: <b>' + escapar(r.cantidad_pedida) + '</b><br>' +
+                            'Disponible: <b>' + escapar(r.disponible) + '</b>');
+                    } else if (r.success === 4) {
+                        avisoServidor('Fecha inválida',
+                            'El material <b>' + escapar(r.nombre_material) + '</b> tiene fecha de ingreso <b>' + escapar(r.fecha_ingreso) + '</b>.<br><br>' +
+                            'La fecha de salida (<b>' + escapar(r.fecha_salida) + '</b>) no puede ser anterior al ingreso.');
+                    } else {
+                        toastr.error({
+                            0: 'Datos incompletos o cantidad no válida',
+                            1: 'Agregue al menos un material',
+                            3: 'El proyecto está cerrado',
+                            5: 'Hay materiales que no pertenecen al proyecto seleccionado'
+                        }[r.success] || 'Error al guardar');
                     }
-                    else if (response.data.success === 3) { toastr.error("El proyecto esta Cerrado"); }
-                    else if (response.data.success === 4) {
-                        Swal.fire({
-                            title: 'Fecha inválida',
-                            html:
-                                'El material <b>' + response.data.nombre_material + '</b> ' +
-                                'tiene fecha de ingreso <b>' + response.data.fecha_ingreso + '</b>.<br><br>' +
-                                'La fecha de salida (<b>' + response.data.fecha_salida + '</b>) ' +
-                                'no puede ser anterior al ingreso.',
-                            icon: 'warning',
-                            confirmButtonColor: '#d33',
-                            confirmButtonText: 'Entendido'
-                        });
-                    }
-                    else if (response.data.success === 10) { msgActualizado(); }
-                    else                                   { toastr.error('Error al guardar'); }
                 })
-                .catch(() => { toastr.error('Error al guardar'); closeLoading(); });
-        }
-
-        // ── Mensaje final ─────────────────────────────────────────────────
-        function msgActualizado() {
-            Swal.fire({
-                title: 'Salida Registrada',
-                icon: 'success',
-                allowOutsideClick: false,
-                confirmButtonColor: '#28a745',
-                confirmButtonText: 'Aceptar'
-            }).then((result) => { if (result.isConfirmed) location.reload(); });
-        }
-
-        // ── Generar PDF talonario ─────────────────────────────────────────
-        function generarPdfTalonario() {
-            colorBlancoTabla();
-
-            var c = getCamposEncabezado();
-
-            if (!c.fecha)                          { toastr.error('Fecha es requerida');     return; }
-            if (!c.proyecto || c.proyecto === '0') { toastr.error('Seleccione un Proyecto'); return; }
-
-            if ($('#matriz > tbody > tr').length <= 0) {
-                toastr.error('Debe agregar al menos un ítem para generar el PDF');
-                return;
-            }
-
-            var idEntradaDetalle = $("input[name='idmaterialArray[]']").map(function () {
-                return $(this).attr("data-idmaterialArray");
-            }).get();
-
-            var salidaCantidad = $("input[name='salidaArray[]']").map(function () {
-                return $(this).attr("data-cantidadSalida");
-            }).get();
-
-            var nombreMaterial = $("input[name='idmaterialArray[]']").map(function () {
-                return $(this).closest('tr').find('input[disabled]').eq(0).val();
-            }).get();
-
-            var contenedorArray = [];
-            for (var p = 0; p < salidaCantidad.length; p++) {
-                contenedorArray.push({
-                    infoIdEntradaDeta: idEntradaDetalle[p],
-                    infoCantidad:      salidaCantidad[p],
-                    nombreMaterial:    nombreMaterial[p],
+                .catch(function () {
+                    closeLoading();
+                    toastr.error('Error al guardar');
                 });
-            }
+        }
 
-            var form = document.createElement('form');
-            form.method = 'POST';
-            form.action = urlAdmin + '/admin/reporte/talonario/salida';
-            form.target = '_blank';
+        // ── PDF del talonario (se abre en otra pestaña, no guarda) ─
+        function generarPdfTalonario() {
+            if (!datosCompletos()) return;
 
-            var fields = {
-                '_token':          document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                'fecha':           c.fecha,
-                'proyecto':        c.proyecto,
-                'descripcion':     c.descripcion,
-                'n_talonario':     c.nTalonario,
-                'nombre_recibe':   c.nombre,
-                'no_equipo':       c.noEquipo,       // 👈 nuevo
-                'motorista':       c.motorista,      // 👈 nuevo
-                'codigo':          c.codigo,         // 👈 nuevo
-                'contenedorArray': JSON.stringify(contenedorArray),
+            var campos = {
+                _token: $('meta[name="csrf-token"]').attr('content'),
+                fecha: $('#fecha').val(),
+                proyecto: proyectoActual,
+                descripcion: $('#descripcion').val(),
+                n_talonario: $('#n_talonario').val(),
+                nombre_recibe: $('#nombre_recibe').val(),
+                no_equipo: $('#no_equipo').val(),
+                motorista: $('#motorista').val(),
+                codigo: $('#codigo').val(),
+                contenedorArray: JSON.stringify(filas.map(function (f) {
+                    return { infoIdEntradaDeta: f.idLote, infoCantidad: f.cantidad, nombreMaterial: f.nombre };
+                }))
             };
 
-            Object.keys(fields).forEach(function(key) {
-                var input = document.createElement('input');
-                input.type  = 'hidden';
-                input.name  = key;
-                input.value = fields[key];
-                form.appendChild(input);
+            var form = $('<form method="POST" target="_blank">').attr('action', urlAdmin + '/admin/reporte/talonario/salida');
+            $.each(campos, function (nombre, valor) {
+                $('<input type="hidden">').attr('name', nombre).val(valor).appendTo(form);
             });
-
-            document.body.appendChild(form);
-            form.submit();
-            document.body.removeChild(form);
+            form.appendTo('body');
+            form[0].submit();
+            form.remove();
         }
-
-        // ── Utilidades tabla ──────────────────────────────────────────────
-        function borrarFila(elemento) {
-            elemento.closest('tr').remove();
-            setearFila();
-            actualizarContador();
-        }
-
-        function setearFila() {
-            var table  = document.getElementById('matriz');
-            var conteo = 0;
-            for (var r = 1, n = table.rows.length; r < n; r++) {
-                conteo++;
-                var el = table.rows[r].cells[0].children[0];
-                el.innerHTML = conteo;
-            }
-        }
-
-        function actualizarContador() {
-            var n = $('#matriz > tbody > tr').length;
-            $('#contador-filas').text(n + (n === 1 ? ' ítem' : ' ítems'));
-        }
-
-        function colorRojoTabla(index) {
-            $("#matriz tr:eq(" + (index + 1) + ")").css('background', '#f8d7da');
-        }
-
-        function colorBlancoTabla() {
-            $("#matriz tbody tr").css('background', 'white');
-        }
-
-        function validateCantidadSalida(input, maxCantidad) {
-            input.value = input.value.replace(/[^0-9]/g, '');
-            if (Number(input.value) > maxCantidad) input.value = maxCantidad;
-        }
-
-        function validateCantidadMaxReemplazo(input, maxCantidad) {
-            input.value = input.value.replace(/[^0-9]/g, '');
-            if (Number(input.value) > maxCantidad) input.value = maxCantidad;
-        }
-
     </script>
 
 @endsection

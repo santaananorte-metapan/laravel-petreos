@@ -1,1045 +1,258 @@
 @extends('adminlte::page')
 
-@section('title', 'Reportes de Proyectos')
-
-@section('plugins.Sweetalert2', true)
-@include('backend.urlglobal')
+@section('title', 'Inventario de Proyectos')
 
 @section('content_top_nav_right')
     <link href="{{ asset('css/toastr.min.css') }}" type="text/css" rel="stylesheet" />
     <link href="{{ asset('css/select2.min.css') }}" type="text/css" rel="stylesheet">
     <link href="{{ asset('css/select2-bootstrap-5-theme.min.css') }}" type="text/css" rel="stylesheet">
 
-    <li class="nav-item dropdown">
-        <a href="#" class="nav-link" data-toggle="dropdown">
-            <i class="fas fa-cogs"></i>
-            <span class="d-none d-md-inline">{{ Auth::guard('admin')->user()->nombre }}</span>
-        </a>
-        <div class="dropdown-menu dropdown-menu-right">
-            <a href="{{ route('admin.perfil') }}" class="dropdown-item">
-                <i class="fas fa-user mr-2"></i>Editar Perfil
-            </a>
-        </div>
-    </li>
-    <li class="nav-item">
-        <form action="{{ route('admin.logout') }}" method="POST" class="d-inline">
-            @csrf
-            <button type="submit" class="nav-link btn btn-link border-0 bg-transparent">
-                <i class="fas fa-sign-out-alt"></i>
-                <span class="d-none d-md-inline">Cerrar Sesión</span>
-            </button>
-        </form>
-    </li>
+    @include('backend.nombreusuario')
 @endsection
+
+@section('content_header')
+    <h1>Inventario de Proyectos</h1>
+@stop
+
+@php
+    // campos: lo que pide cada reporte. firmas: su clave en Reportes → Firmas.
+    $grupos = [
+        'activo' => [
+            '' => [
+                ['ruta' => 'quetengopor/proyectos/pdf', 'campos' => ['proyecto'], 'icono' => 'fa-boxes', 'nombre' => 'Un proyecto',
+                    'ayuda' => 'Entradas, salidas y existencia de cada material, con precio y total.'],
+                ['ruta' => 'quetengopor/proyectos/totalizado-desglosado/pdf', 'campos' => ['proyecto'], 'icono' => 'fa-tags', 'nombre' => 'Un proyecto, por lote',
+                    'ayuda' => 'Una línea por cada ingreso, con precio unitario, conteo físico y diferencia.'],
+                ['ruta' => 'quetengopor/proyectos/totalizado/pdf', 'campos' => [], 'icono' => 'fa-list', 'nombre' => 'Todos los proyectos',
+                    'ayuda' => 'La existencia de cada material sumada entre todos los proyectos, sin precio.'],
+                ['ruta' => 'quetengopor/proyectos/totalizado-precio/pdf', 'campos' => ['conteo'], 'icono' => 'fa-dollar-sign', 'nombre' => 'Todos, por precio unitario',
+                    'ayuda' => 'Igual que el anterior, pero con una línea por cada precio.'],
+                ['ruta' => 'consolidado/materiales/pdf', 'campos' => ['materiales'], 'icono' => 'fa-search', 'nombre' => 'Solo algunos materiales',
+                    'ayuda' => 'Cuánto hay entre todos los proyectos de los materiales que elija.'],
+            ],
+        ],
+        'cerrado' => [
+            'Lo que hay ahora en bodega' => [
+                ['ruta' => 'cerrado/conteo/pdf', 'campos' => ['proyecto'], 'icono' => 'fa-clipboard-check', 'nombre' => 'Un proyecto, para conteo físico',
+                    'ayuda' => 'Cada material sumado en una línea, con su total y sin precio unitario.'],
+                ['ruta' => 'cerrado/lote/pdf', 'campos' => ['proyecto'], 'icono' => 'fa-tags', 'nombre' => 'Un proyecto, por lote',
+                    'ayuda' => 'Una línea por cada ingreso, con su precio unitario.'],
+                ['ruta' => 'cerrados/totalizado/pdf', 'campos' => [], 'icono' => 'fa-list', 'nombre' => 'Todos los proyectos',
+                    'ayuda' => 'Cada material sumado entre todos los proyectos, con su total.'],
+                ['ruta' => 'cerrados/totalizado-desglosado/pdf', 'campos' => ['conteo'], 'icono' => 'fa-dollar-sign', 'nombre' => 'Todos, por precio unitario',
+                    'ayuda' => 'Una línea por material, proyecto y precio.'],
+                ['ruta' => 'cerrados/consolidado/materiales/pdf', 'campos' => ['materiales'], 'icono' => 'fa-search', 'nombre' => 'Solo algunos materiales',
+                    'ayuda' => 'Cuánto hay entre todos los proyectos de los materiales que elija.'],
+            ],
+            'Al cierre y después' => [
+                ['ruta' => 'inventario/sobranteterminado/proy', 'campos' => ['proyecto'], 'icono' => 'fa-flag-checkered', 'nombre' => 'Lo que sobró al cierre', 'firmas' => 'terminado',
+                    'ayuda' => 'El sobrante registrado el día del cierre. Los movimientos posteriores no lo cambian.'],
+                ['ruta' => 'inventario/destino/sobrantes', 'final' => '/proyecto', 'campos' => ['proyecto', 'fechas'], 'icono' => 'fa-share', 'nombre' => 'Transferido a otro proyecto', 'firmas' => 'destino',
+                    'ayuda' => 'Sobrantes que pasaron a un proyecto de inversión pública.'],
+                ['ruta' => 'inventario/destino/sobrantes', 'final' => '/general', 'campos' => ['proyecto', 'fechas'], 'icono' => 'fa-tools', 'nombre' => 'Salida general', 'firmas' => 'destino',
+                    'ayuda' => 'Sobrantes usados en mantenimiento de instalaciones municipales.'],
+                ['ruta' => 'inventario/destino/sobrantesdescriptivo', 'campos' => ['proyecto', 'fechas'], 'icono' => 'fa-align-left', 'nombre' => 'Descriptivo de destinos', 'firmas' => 'destino',
+                    'ayuda' => 'Todos los destinos juntos: transferencias, salidas generales y reservas.'],
+            ],
+        ],
+    ];
+@endphp
 
 @section('content')
     <style>
-        *:focus { outline: none; }
+        .card-info { border: none; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 18px rgba(33,86,175,.13); }
+        .seccion-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; background: linear-gradient(135deg, #1a3a6b 0%, #2156af 100%); padding: 12px 18px; }
+        .seccion-header h3 { color: #fff; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin: 0; }
+        .field-label { font-size: 11px; font-weight: 700; color: #6b7a99; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; display: block; }
 
-        .reporte-card {
-            border: none;
-            border-radius: 12px;
-            box-shadow: 0 2px 18px rgba(0,0,0,.10);
-            margin-bottom: 24px;
-            overflow: hidden;
-        }
-        .reporte-header {
-            padding: 14px 20px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        .reporte-header.activo {
-            background: linear-gradient(135deg, #1a3a6b, #2156af);
-        }
-        .reporte-header.completado {
-            background: linear-gradient(135deg, #3d1f6b, #6f42c1);
-        }
-        .reporte-header.destino {
-            background: linear-gradient(135deg, #1a5c3a, #28a745);
-        }
-        .reporte-header i {
-            font-size: 22px;
-            color: #fff;
-        }
-        .reporte-header h5 {
-            color: #fff;
-            font-size: 14px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: .05em;
-            margin: 0;
-        }
-        .reporte-body {
-            padding: 22px 24px;
-            background: #fff;
-        }
-        .field-label {
-            font-size: 11px;
-            font-weight: 700;
-            color: #6b7a99;
-            text-transform: uppercase;
-            letter-spacing: .06em;
-            margin-bottom: 6px;
-            display: block;
-        }
-        .btn-pdf {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 20px;
-            border-radius: 8px;
-            font-weight: 600;
-            font-size: 13px;
-            border: none;
-            cursor: pointer;
-            transition: all .2s;
-            margin-top: 14px;
-        }
-        .btn-pdf.azul {
-            background: linear-gradient(135deg, #1a3a6b, #2156af);
-            color: #fff;
-            box-shadow: 0 4px 14px rgba(33,86,175,.35);
-        }
-        .btn-pdf.morado {
-            background: linear-gradient(135deg, #3d1f6b, #6f42c1);
-            color: #fff;
-            box-shadow: 0 4px 14px rgba(111,66,193,.35);
-        }
-        .btn-pdf.verde {
-            background: linear-gradient(135deg, #1a5c3a, #28a745);
-            color: #fff;
-            box-shadow: 0 4px 14px rgba(40,167,69,.35);
-        }
-        .btn-pdf.cian {
-            background: linear-gradient(135deg, #0a4d68, #088395);
-            color: #fff;
-            box-shadow: 0 4px 14px rgba(8,131,149,.35);
-        }
-        .btn-pdf:hover { transform: translateY(-1px); filter: brightness(1.08); color: #fff; }
-        .divider {
-            border: none;
-            border-top: 2px dashed #e8eef8;
-            margin: 10px 0 20px 0;
-        }
+        /* Opciones que se eligen con un clic (son radios) */
+        .opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); grid-gap: 10px; margin-bottom: 18px; }
+        .opcion { margin: 0; padding: 12px 14px; border: 2px solid #dbe4f3; border-radius: 8px; cursor: pointer; font-weight: 400; }
+        .opcion:hover { border-color: #9db8e6; }
+        .opcion input { position: absolute; opacity: 0; }
+        .opcion b { display: block; color: #1a3a6b; }
+        .opcion small { color: #6b7a99; }
+        .opcion.elegida { border-color: #2156af; background: #eef4ff; }
+        .opcion:focus-within { box-shadow: 0 0 0 3px rgba(33,86,175,.25); }
     </style>
 
-    <div id="divcontenedor" style="display:none">
-        <section class="content">
-            <div class="container-fluid">
-                <div class="row">
-
-                    {{-- ══ REPORTE 1: Inventario Actual de Proyecto Activo ══ --}}
-                    <div class="col-md-6">
-                        <div class="reporte-card">
-                            <div class="reporte-header activo">
-                                <i class="fas fa-boxes"></i>
-                                <h5>Inventario Actual de Proyecto - EN EJECUCIÓN</h5>
-                            </div>
-                            <div class="reporte-body">
-                                <p style="font-size:13px; color:#666; margin-bottom:14px;">
-                                    Muestra el stock disponible actual de un proyecto activo,
-                                    incluyendo entradas, salidas y saldo.
-                                </p>
-                                <hr class="divider">
-                                <label class="field-label">
-                                    <i class="fas fa-project-diagram mr-1"></i>Proyecto
-                                </label>
-                                <select class="form-control"
-                                        id="select-proyecto-activo"
-                                        style="width:100%;">
-                                    @foreach($proyectos as $dd)
-                                        <option value="{{ $dd->id }}">{{ $dd->nombre }}</option>
-                                    @endforeach
-                                </select>
-                                <br>
-
-
-
-                                <div style="display:flex; flex-direction:column; gap:18px; align-items:flex-start;">
-
-                                    <!-- 1. PDF individual -->
-                                    <div style="display:flex; flex-direction:column; gap:4px;">
-                                        <span style="font-size:13px; color:#555;">Genera el PDF del proyecto seleccionado</span>
-                                        <button type="button" onclick="generarPdfActivo()" class="btn-pdf azul">
-                                            <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                            Generar PDF
-                                        </button>
-                                    </div>
-
-                                    <!-- 2. PDF totalizado desglosado por lote -->
-                                    <div style="display:flex; flex-direction:column; gap:4px;">
-                                        <span style="font-size:13px; color:#555;">Genera el PDF desglosado por lote, con precio unitario, conteo físico y diferencia
-                                         del Proyecto Seleccionado</span>
-                                        <button type="button" onclick="generarPdfTotalizadoActivoDesglose()" class="btn-pdf"
-                                                style="background:linear-gradient(135deg,#4a3000,#c87800);
-                       color:#fff; box-shadow:0 4px 14px rgba(200,120,0,.35);">
-                                            <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                            Desglosado - Precio Unitario
-                                        </button>
-                                    </div>
-
-
-
-
-
-                                </div>
-
-
-                                {{-- ✅ NUEVO: Totalizado General - Precio Unitario --}}
-                                <div style="margin-top:18px; border-top:2px dashed #e8eef8; padding-top:16px; display:flex; flex-direction:column; gap:18px;">
-
-                                    <!-- 3. PDF totalizado general -->
-                                    <div style="display:flex; flex-direction:column; gap:4px;">
-                                        <span style="font-size:13px; color:#555;">Genera el PDF con el total general de todos los Proyectos</span>
-                                        <button type="button" onclick="generarPdfTotalizado()" class="btn-pdf"
-                                                style="background:linear-gradient(135deg,#1a4d5c,#117a8b);
-                       color:#fff; box-shadow:0 4px 14px rgba(17,122,139,.35);">
-                                            <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                            Totalizado General
-                                        </button>
-                                    </div>
-
-                                    <!-- 4. PDF totalizado con precio unitario + toggle -->
-                                    <div style="display:flex; flex-direction:column; gap:8px;">
-                                        <span style="font-size:13px; color:#555;">Genera el PDF con el total general y precio unitario de todos los Proyectos</span>
-
-                                        {{-- Toggle conteo físico --}}
-                                        <div class="custom-control custom-switch">
-                                            <input type="checkbox"
-                                                   class="custom-control-input"
-                                                   id="toggle-conteo-fisico-activo">
-                                            <label class="custom-control-label"
-                                                   for="toggle-conteo-fisico-activo"
-                                                   style="font-size:13px; font-weight:600; color:#555; cursor:pointer;">
-                                                Incluir columnas de Conteo Físico
-                                            </label>
-                                        </div>
-
-                                        <button type="button"
-                                                onclick="generarPdfTotalizadoPrecioActivo()"
-                                                class="btn-pdf"
-                                                style="background:linear-gradient(135deg,#1a4d5c,#117a8b);
-                       color:#fff; box-shadow:0 4px 14px rgba(17,122,139,.35);">
-                                            <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                            Totalizado General - Precio Unitario
-                                        </button>
-                                    </div>
-
-                                </div>
-
-
-
-
-                            </div>
-                        </div>
-                    </div>
-
-
-                    {{-- ══ REPORTE 4: Consolidado por Materiales Seleccionados ══ --}}
-                    <div class="col-md-6">
-                        <div class="reporte-card">
-                            <div class="reporte-header" style="background:linear-gradient(135deg,#4a1a1a,#c0392b);">
-                                <i class="fas fa-layer-group"></i>
-                                <h5>Consolidado por Materiales - EN EJECUCIÓN</h5>
-                            </div>
-                            <div class="reporte-body">
-                                <p style="font-size:13px; color:#666; margin-bottom:14px;">
-                                    Muestra el stock actual disponible de los materiales seleccionados,
-                                    consolidando cantidades de todos los proyectos activos.
-                                </p>
-                                <hr class="divider">
-                                <label class="field-label">
-                                    <i class="fas fa-boxes mr-1"></i>Materiales
-                                </label>
-                                <select class="form-control"
-                                        id="select-materiales-consolidado"
-                                        multiple
-                                        style="width:100%;">
-                                    @foreach($arrayCatalogoMateriales as $mat)
-                                        <option value="{{ $mat->id }}">
-                                            {{ $mat->nombre }}
-                                            @if($mat->unidadMedida)
-                                                ({{ $mat->unidadMedida->nombre }})
-                                            @endif
-                                        </option>
-                                    @endforeach
-                                </select>
-                                <div class="mt-2" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-
-                                    <button type="button"
-                                            onclick="limpiarSeleccionMateriales()"
-                                            class="btn btn-sm btn-outline-secondary">
-                                        <i class="fas fa-times mr-1"></i>Limpiar
-                                    </button>
-                                </div>
-                                <br>
-                                <button type="button"
-                                        onclick="generarPdfConsolidadoMateriales()"
-                                        class="btn-pdf"
-                                        style="background:linear-gradient(135deg,#4a1a1a,#c0392b);
-                           color:#fff; box-shadow:0 4px 14px rgba(192,57,43,.35);">
-                                    <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                    Generar PDF
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-
-
-                    {{-- ══ REPORTE 7: Existencia Actual de Proyecto Cerrado ══ --}}
-                    <div class="col-md-6">
-                        <div class="reporte-card">
-
-                            <div class="reporte-header"
-                                 style="background:linear-gradient(135deg,#2d1b4e,#7b2d8b);">
-                                <i class="fas fa-search"></i>
-                                <h5>Existencia Actual — Proyecto Cerrado</h5>
-                            </div>
-
-                            <div class="reporte-body">
-
-                                <hr class="divider">
-
-                                <label class="field-label">
-                                    <i class="fas fa-lock mr-1"></i>
-                                    Proyecto Cerrado
-                                </label>
-
-                                <select class="form-control"
-                                        id="select-proyecto-cerrado-existencia"
-                                        style="width:100%;">
-                                    @foreach($transferido as $dd)
-                                        <option value="{{ $dd->id }}">
-                                            {{ $dd->nombre }}
-                                        </option>
-                                    @endforeach
-                                </select>
-
-                                <br>
-
-
-                                {{-- ═══════════════════════════════════════ --}}
-                                {{-- BOTÓN 2: CONTEO FÍSICO --}}
-                                {{-- ═══════════════════════════════════════ --}}
-
-                                <div style="margin-bottom:18px;">
-
-                                    <p style="font-size:13px; color:#555; margin-bottom:8px;">
-                                        <strong>Conteo Físico:</strong>
-                                        Genera un listado de los materiales existentes para realizar
-                                        el conteo físico y verificar las cantidades disponibles en bodega.
-                                        Si afecta por Transferencia o descargo general.
-
-                                        <br>
-                                        <strong>Materiales salen sumados del mismo, no muestra precio unitario,
-                                            solo Total, del precio unitario por cantidad individualmente.</strong>
-                                    </p>
-
-                                    <button type="button"
-                                            onclick="generarPdfConteoFisico()"
-                                            class="btn-pdf"
-                                            style="background:linear-gradient(135deg,#1a3a1a,#2e7d32);
-                               color:#fff;
-                               box-shadow:0 4px 14px rgba(46,125,50,.35);
-                               width:100%;">
-                                        <img src="{{ asset('images/logopdf.png') }}"
-                                             width="22px"
-                                             height="22px">
-                                        Para Conteo Físico
-                                    </button>
-
-                                </div>
-
-
-                                {{-- ═══════════════════════════════════════ --}}
-                                {{-- BOTÓN 3: PRECIO / LOTE --}}
-                                {{-- ═══════════════════════════════════════ --}}
-
-                                <div style="margin-bottom:10px;">
-
-                                    <p style="font-size:13px; color:#555; margin-bottom:8px;">
-                                        <strong>Precio / Por Lote:</strong>
-                                        Muestra los materiales individualmente según cada ingreso o lote,
-                                        incluyendo el precio unitario para facilitar la verificación
-                                        del monto total de las existencias. Si afecta por Transferencia o descargo general.
-                                        <br>
-                                        <strong>Materiales salen individuales, aunque tengan mismo precio y nombre</strong>
-                                    </p>
-
-                                    <button type="button"
-                                            onclick="generarPdfExistenciaLote()"
-                                            class="btn-pdf"
-                                            style="background:linear-gradient(135deg,#1a3a1a,#2e7d32);
-                               color:#fff;
-                               box-shadow:0 4px 14px rgba(46,125,50,.35);
-                               width:100%;">
-                                        <img src="{{ asset('images/logopdf.png') }}"
-                                             width="22px"
-                                             height="22px">
-                                        Con Precio / Por Lote
-                                    </button>
-
-                                </div>
-
-                                {{-- ═══════════════════════════════════════ --}}
-                                {{-- BOTÓN 4: TOTALIZADO PROYECTOS CERRADOS --}}
-                                {{-- ═══════════════════════════════════════ --}}
-
-                                <div style="margin-bottom:10px;">
-
-                                    <p style="font-size:13px; color:#555; margin-bottom:8px;">
-                                        <strong>Totalizado Todos los Proyectos:</strong>
-                                        Muestra el stock sobrante consolidado de todos los proyectos cerrados, agrupado por objeto específico, tal como fue registrado al momento del cierre de cada proyecto.
-                                        Si afecta por Transferencia o descargo general.
-                                        <br>
-                                        <strong>Total es igual a precio unitario por cantidad individualmente de cada entrada del material.</strong>
-                                    </p>
-
-                                    <button type="button"
-                                            onclick="generarPdfTotalizadoCerrados()"
-                                            class="btn-pdf"
-                                            style="background:linear-gradient(135deg,#4a3000,#c87800);
-                           color:#fff; box-shadow:0 4px 14px rgba(200,120,0,.35);">
-                                        <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                        Totalizado Proyectos Cerrados
-                                    </button>
-
-                                </div>
-
-
-                                {{-- ═══════════════════════════════════════ --}}
-                                {{-- BOTÓN 5: TOTALIZADO PROYECTOS CERRADOS - PRECIO UNITARIO --}}
-                                {{-- ═══════════════════════════════════════ --}}
-
-                                <div style="margin-bottom:10px;">
-
-                                    <p style="font-size:13px; color:#555; margin-bottom:8px;">
-                                        <strong>Totalizado - Precio Unitario</strong>
-                                        Muestra el stock sobrante consolidado de todos los proyectos cerrados, agrupado
-                                        por objeto específico. Muestra precio unitario desglosando cada material.
-                                        Si afecta por Transferencia o descargo general.
-
-                                    </p>
-
-                                    {{-- Toggle conteo físico --}}
-                                    <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
-                                        <div class="custom-control custom-switch">
-                                            <input type="checkbox"
-                                                   class="custom-control-input"
-                                                   id="toggle-conteo-fisico-desglose">
-                                            <label class="custom-control-label"
-                                                   for="toggle-conteo-fisico-desglose"
-                                                   style="font-size:13px; font-weight:600; color:#555; cursor:pointer;">
-                                                Incluir columnas de Conteo Físico
-                                            </label>
-                                        </div>
-                                    </div>
-
-                                    <button type="button"
-                                            onclick="generarPdfTotalizadoCerradosPrecioDesglose()"
-                                            class="btn-pdf"
-                                            style="background:linear-gradient(135deg,#4a3000,#c87800);
-                   color:#fff; box-shadow:0 4px 14px rgba(200,120,0,.35);">
-                                        <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                        Totalizado Proyectos Cerrados - Precio Unitario
-                                    </button>
-
-                                </div>
-
-
-
-
-
-                            </div>
-                        </div>
-                    </div>
-
-
-
-
-
-
-
-                    {{-- ══ REPORTE 6: Consolidado por Materiales — Proyectos Cerrados ══ --}}
-                    <div class="col-md-6">
-                        <div class="reporte-card">
-                            <div class="reporte-header"
-                                 style="background:linear-gradient(135deg,#1a3a1a,#4a7c4a);">
-                                <i class="fas fa-layer-group"></i>
-                                <h5>Consolidado por Materiales — Proyectos Cerrados</h5>
-                            </div>
-                            <div class="reporte-body">
-                                <p style="font-size:13px; color:#666; margin-bottom:14px;">
-                                    Muestra el stock sobrante de los materiales seleccionados,
-                                    consolidando cantidades de <strong>todos los proyectos cerrados</strong>.
-                                </p>
-                                <p><strong>Si la existencia es 0, no saldra en el reporte</strong></p>
-                                <hr class="divider">
-
-                                <label class="field-label">
-                                    <i class="fas fa-boxes mr-1"></i>Materiales
-                                </label>
-                                <select class="form-control"
-                                        id="select-materiales-cerrados"
-                                        multiple
-                                        style="width:100%;">
-                                    @foreach($arrayCatalogoMateriales as $mat)
-                                        <option value="{{ $mat->id }}">
-                                            {{ $mat->nombre }}
-                                            @if($mat->unidadMedida)
-                                                ({{ $mat->unidadMedida->nombre }})
-                                            @endif
-                                        </option>
-                                    @endforeach
-                                </select>
-
-                                <div class="mt-2" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                                    <button type="button"
-                                            onclick="limpiarSeleccionMaterialesCerrados()"
-                                            class="btn btn-sm btn-outline-secondary">
-                                        <i class="fas fa-times mr-1"></i>Limpiar
-                                    </button>
-                                </div>
-                                <br>
-
-                                <button type="button"
-                                        onclick="generarPdfConsolidadoMaterialesCerrados()"
-                                        class="btn-pdf"
-                                        style="background:linear-gradient(135deg,#1a3a1a,#4a7c4a);
-                           color:#fff; box-shadow:0 4px 14px rgba(74,124,74,.35);">
-                                    <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                    Generar PDF
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-
-
-
-
-
-
-                    {{-- ══ REPORTE 2: Sobrantes de Proyecto Completado ══ --}}
-                    <div class="col-md-6">
-                        <div class="reporte-card">
-                            <div class="reporte-header completado">
-                                <i class="fas fa-flag-checkered"></i>
-                                <h5>Sobrantes de Proyecto Completado</h5>
-                                <h5>REPORTE DE SALDOS DE MATERIALES SOBRANTES</h5>
-                            </div>
-                            <div class="reporte-body">
-                                <p style="font-size:15px; color:#000000; margin-bottom:14px;">
-                                    Muestra el inventario sobrante registrado al momento del cierre
-                                    del proyecto. Los movimientos posteriores no afectan este reporte.
-                                </p>
-                                <hr class="divider">
-                                <label class="field-label">
-                                    <i class="fas fa-lock mr-1"></i>Proyecto Cerrado
-                                </label>
-                                <select class="form-control" id="select-proyecto-completado">
-                                    @foreach($transferido as $dd)
-                                        <option value="{{ $dd->id }}">{{ $dd->nombre }}</option>
-                                    @endforeach
-                                </select>
-                                <br>
-                                <button type="button" onclick="generarPdfCompletado()" class="btn-pdf morado">
-                                    <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                    Generar PDF
-                                </button>
-
-                                <br>
-
-                                <div class="row mt-3">
-
-                                    <div class="col-md-12 mb-2">
-                                        <label class="field-label">
-                                            <i class="fas fa-user mr-1"></i>Nombre 1
-                                        </label>
-
-                                        <input type="text"
-                                               id="s_nombre1"
-                                               class="form-control"
-                                               maxlength="200"
-                                               value="{{ $infoGeneral->s_nombre1 ?? '' }}"
-                                               placeholder="Ingrese nombre">
-                                    </div>
-
-                                    <div class="col-md-12 mb-2">
-                                        <label class="field-label">
-                                            <i class="fas fa-user-check mr-1"></i>Nombre 2
-                                        </label>
-
-                                        <input type="text"
-                                               id="s_nombre2"
-                                               class="form-control"
-                                               maxlength="200"
-                                               value="{{ $infoGeneral->s_nombre2 ?? '' }}"
-                                               placeholder="Ingrese nombre">
-                                    </div>
-
-                                    <div class="col-md-12 text-right mt-2">
-                                        <button type="button"
-                                                onclick="actualizarFirmasSobrantes()"
-                                                class="btn btn-primary">
-
-                                            Guardar
-                                        </button>
-                                    </div>
-
-                                </div>
-
-
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- ══ REPORTE 3: Destino de Sobrantes ══ --}}
-                    <div class="col-md-6">
-                        <div class="reporte-card">
-                            <div class="reporte-header destino">
-                                <i class="fas fa-share-alt"></i>
-                                <h5>Destino de Sobrantes por Proyecto</h5>
-                            </div>
-                            <div class="reporte-body">
-                                <p style="font-size:13px; color:#666; margin-bottom:14px;">
-                                    REPORTE DE MATERIALES SOBRANTES
-                                    TRANSFERIDOS A PROYECTO DE INVERSIÓN PÚBLICA
-                                </p>
-                                <p style="font-size:13px; color:#666; margin-bottom:14px;">
-                                    REPORTE DE SALIDAS DE MATERIALES SOBRANTES PARA MANTENIMIENTO DE INSTALACIONES MUNICIPALES
-                                </p>
-                                <hr class="divider">
-                                <label class="field-label">
-                                    <i class="fas fa-lock mr-1"></i>Proyecto Cerrado
-                                </label>
-                                <select class="form-control" id="select-proyecto-destino">
-                                    @foreach($transferido as $dd)
-                                        <option value="{{ $dd->id }}">{{ $dd->nombre }}</option>
-                                    @endforeach
-                                </select>
-
-                                <div class="row mt-3">
-                                    <div class="col-md-6">
-                                        <label class="field-label">
-                                            <i class="fas fa-calendar-alt mr-1"></i>Fecha Desde
-                                        </label>
-                                        <input type="date" class="form-control" id="destino-fecha-desde">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="field-label">
-                                            <i class="fas fa-calendar-alt mr-1"></i>Fecha Hasta
-                                        </label>
-                                        <input type="date" class="form-control" id="destino-fecha-hasta">
-                                    </div>
-                                </div>
-
-                                <div class="mt-3" style="display:flex; gap:10px; flex-wrap:wrap;">
-                                    <button type="button" onclick="generarPdfDestino('proyecto')" class="btn-pdf verde">
-                                        <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                        A Otro Proyecto
-                                    </button>
-                                    <button type="button" onclick="generarPdfDestino('general')" class="btn-pdf"
-                                            style="background:linear-gradient(135deg,#7a4f1a,#fd7e14);
-                               color:#fff; box-shadow:0 4px 14px rgba(253,126,20,.35);">
-                                        <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                        Salida General
-                                    </button>
-                                    <button type="button" onclick="generarPdfDescriptivo()" class="btn-pdf cian">
-                                        <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                        Descriptivo
-                                    </button>
-                                </div>
-
-
-                                <br>
-
-                                <div class="row mt-3">
-
-                                    <div class="col-md-12 mb-2">
-                                        <label class="field-label">
-                                            <i class="fas fa-user mr-1"></i>Nombre 1
-                                        </label>
-
-                                        <input type="text"
-                                               id="d_nombre1"
-                                               class="form-control"
-                                               maxlength="200"
-                                               value="{{ $infoGeneral->d_nombre1 ?? '' }}"
-                                               placeholder="Ingrese nombre">
-                                    </div>
-
-                                    <div class="col-md-12 mb-2">
-                                        <label class="field-label">
-                                            <i class="fas fa-user-check mr-1"></i>Nombre 2
-                                        </label>
-
-                                        <input type="text"
-                                               id="d_nombre2"
-                                               class="form-control"
-                                               maxlength="200"
-                                               value="{{ $infoGeneral->d_nombre2 ?? '' }}"
-                                               placeholder="Ingrese nombre">
-                                    </div>
-
-                                    <div class="col-md-12 text-right mt-2">
-                                        <button type="button"
-                                                onclick="actualizarFirmasDestinoTraspaso()"
-                                                class="btn btn-primary">
-
-                                            Guardar
-                                        </button>
-                                    </div>
-
-                                </div>
-
-
-                            </div>
-                        </div>
-                    </div>
-
-
-
-                    {{-- ══ CONFIGURACIÓN: Distancias del Reporte (píxeles) ══ --}}
-                    <div class="col-md-6">
-                        <div class="reporte-card">
-                            <div class="reporte-header completado">
-                                <i class="fas fa-sliders-h"></i>
-                                <h5>Configuración de Distancias del Reporte</h5>
-                            </div>
-                            <div class="reporte-body">
-                                <p style="font-size:13px; color:#666; margin-bottom:14px;">
-                                    Ajusta el espacio en píxeles que se reserva para las firmas y
-                                    para el bloque de observaciones en los reportes PDF.
-                                </p>
-                                <hr class="divider">
-
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <label class="field-label">
-                                            <i class="fas fa-signature mr-1"></i>Píxeles Firmas
-                                        </label>
-                                        <input type="number" min="0" class="form-control" id="config-px-firmas"
-                                               value="{{ $infoGeneral->px_firmas ?? 0 }}">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="field-label">
-                                            <i class="fas fa-align-left mr-1"></i>Píxeles Observaciones
-                                        </label>
-                                        <input type="number" min="0" class="form-control" id="config-px-observaciones"
-                                               value="{{ $infoGeneral->px_observaciones ?? 0 }}">
-                                    </div>
-                                </div>
-
-                                <div class="mt-3">
-                                    <button type="button" onclick="actualizarPxConfig()" class="btn-pdf morado">
-                                        <i class="fas fa-save"></i>
-                                        Guardar Cambios
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-
+    <section class="content">
+        <div class="container-fluid">
+            <form class="card card-info" onsubmit="event.preventDefault(); generarPdf();">
+                <div class="seccion-header">
+                    <h3><i class="fas fa-file-pdf mr-2"></i>Generar reporte</h3>
                 </div>
-            </div>
-        </section>
-    </div>
+                <div class="card-body">
 
+                    <span class="field-label">Proyectos</span>
+                    <div class="opciones" role="radiogroup" aria-label="Proyectos">
+                        <label class="opcion">
+                            <input type="radio" name="estado" value="activo" checked>
+                            <b><i class="fas fa-play-circle mr-1"></i> En ejecución</b>
+                            <small>{{ $proyectos->count() }} proyectos</small>
+                        </label>
+                        <label class="opcion">
+                            <input type="radio" name="estado" value="cerrado">
+                            <b><i class="fas fa-lock mr-1"></i> Cerrados</b>
+                            <small>{{ $transferido->count() }} proyectos</small>
+                        </label>
+                    </div>
+
+                    @foreach($grupos as $estado => $secciones)
+                        <div class="reportes" data-estado="{{ $estado }}" @if($estado !== 'activo') style="display:none" @endif>
+                            @foreach($secciones as $titulo => $reportes)
+                                <span class="field-label">{{ $titulo ?: 'Reporte' }}</span>
+                                <div class="opciones" role="radiogroup" aria-label="{{ $titulo ?: 'Reporte' }}">
+                                    @foreach($reportes as $r)
+                                        <label class="opcion">
+                                            <input type="radio" name="reporte-{{ $estado }}" value="{{ $r['ruta'] }}" data-campos="{{ implode(' ', $r['campos']) }}"
+                                                   data-final="{{ $r['final'] ?? '' }}" data-firmas="{{ $r['firmas'] ?? '' }}" @checked($loop->first && $loop->parent->first)>
+                                            <b><i class="fas {{ $r['icono'] }} mr-1"></i> {{ $r['nombre'] }}</b>
+                                            <small>{{ $r['ayuda'] }}</small>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            @endforeach
+                        </div>
+                    @endforeach
+
+                    <div class="campo" data-campo="proyecto">
+                        @foreach(['activo' => $proyectos, 'cerrado' => $transferido] as $estado => $lista)
+                            <div class="form-group" data-lista="{{ $estado }}">
+                                <label class="field-label" for="proyecto-{{ $estado }}">Proyecto <span class="text-danger">*</span></label>
+                                <select class="form-control select-proyecto" id="proyecto-{{ $estado }}" style="width: 100%">
+                                    <option value=""></option>
+                                    @foreach($lista as $dd)
+                                        <option value="{{ $dd->id }}" data-cierre="{{ $dd->fecha_cierre ? date('Y-m-d', strtotime($dd->fecha_cierre)) : '' }}">{{ $dd->nombre }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <div class="campo" data-campo="fechas">
+                        <div class="form-row">
+                            <div class="form-group col-6 col-md-3">
+                                <label class="field-label" for="fecha-desde">Desde <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" id="fecha-desde">
+                            </div>
+                            <div class="form-group col-6 col-md-3">
+                                <label class="field-label" for="fecha-hasta">Hasta <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" id="fecha-hasta">
+                            </div>
+                        </div>
+                        <small class="text-muted d-block mb-3" id="ayuda-fechas"></small>
+                    </div>
+
+                    <div class="campo" data-campo="materiales">
+                        <div class="form-group">
+                            <div class="d-flex justify-content-between align-items-end">
+                                <label class="field-label" for="materiales">Materiales <span class="text-danger">*</span> <span id="cuenta-materiales"></span></label>
+                                <button type="button" class="btn btn-link btn-sm p-0 mb-1" onclick="$('#materiales').val(null).trigger('change')">Limpiar</button>
+                            </div>
+                            <select class="form-control" id="materiales" multiple style="width: 100%">
+                                @foreach($arrayCatalogoMateriales as $mat)
+                                    <option value="{{ $mat->id }}">{{ $mat->nombre }}{{ $mat->unidadMedida ? ' (' . $mat->unidadMedida->nombre . ')' : '' }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="campo" data-campo="conteo">
+                        <div class="custom-control custom-switch">
+                            <input type="checkbox" class="custom-control-input" id="conteo">
+                            <label class="custom-control-label" for="conteo">Incluir columnas para conteo físico</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer d-flex justify-content-between align-items-center">
+                    <a href="#" id="enlace-firmas" target="_blank"><i class="fas fa-signature mr-1"></i> Editar firmas de este reporte</a>
+                    <button type="submit" class="btn btn-success ml-auto"><i class="fas fa-file-pdf mr-1"></i> Generar PDF</button>
+                </div>
+            </form>
+        </div>
+    </section>
 @stop
 
 @section('js')
     <script src="{{ asset('js/toastr.min.js') }}"></script>
-    <script src="{{ asset('js/axios.min.js') }}"></script>
-    <script src="{{ asset('js/sweetalert2.all.min.js') }}"></script>
     <script src="{{ asset('js/select2.min.js') }}"></script>
-    <script src="{{ asset('js/alertaPersonalizada.js') }}"></script>
 
     <script>
-        $(document).ready(function () {
-            document.getElementById("divcontenedor").style.display = "block";
+        var rutaReporte = "{{ url('/admin/reporte') }}";
+        var rutaFirmas = "{{ route('reporte.firmas.index') }}";
 
-            $('#select-proyecto-activo').select2({
-                theme: "bootstrap-5",
-                language: { noResults: function () { return "Búsqueda no encontrada"; } }
+        $(function () {
+            var idioma = { noResults: function () { return 'Búsqueda no encontrada'; } };
+            $('.select-proyecto').select2({ theme: 'bootstrap-5', placeholder: 'Seleccione un proyecto...', language: idioma });
+            $('#materiales').select2({ theme: 'bootstrap-5', placeholder: 'Buscar y seleccionar materiales...', closeOnSelect: false, language: idioma });
+
+            $(document).on('select2:open', function (e) {
+                if (e.target.multiple) return;
+                var campo = document.querySelector('.select2-container--open .select2-search__field');
+                if (campo) campo.focus();
             });
 
-            $('#select-proyecto-completado').select2({
-                theme: "bootstrap-5",
-                language: { noResults: function () { return "Búsqueda no encontrada"; } }
+            $('#materiales').on('change', function () {
+                var n = $(this).val().length;
+                $('#cuenta-materiales').text(n ? '(' + n + (n === 1 ? ' elegido)' : ' elegidos)') : '');
             });
-
-            $('#select-proyecto-destino').select2({
-                theme: "bootstrap-5",
-                language: { noResults: function () { return "Búsqueda no encontrada"; } }
-            });
-
-            $('#select-materiales-consolidado').select2({
-                theme: "bootstrap-5",
-                placeholder: "Buscar y seleccionar materiales...",
-                language: { noResults: function () { return "Búsqueda no encontrada"; } }
-            });
-
-            // Inicializar select2 para materiales de proyectos cerrados
-            $('#select-materiales-cerrados').select2({
-                theme: "bootstrap-5",
-                placeholder: "Buscar y seleccionar materiales...",
-                language: { noResults: function () { return "Búsqueda no encontrada"; } }
-            });
-
-            $('#select-proyecto-cerrado-existencia').select2({
-                theme: "bootstrap-5",
-                language: { noResults: function () { return "Búsqueda no encontrada"; } }
-            });
+            $('#proyecto-cerrado').on('change', ponerFechas);
+            $('.opcion input').on('change', pintar);
+            pintar();
         });
 
-        function generarPdfActivo() {
-            var idproy = $('#select-proyecto-activo').val();
-            if (!idproy) { toastr.error('Proyecto es requerido'); return; }
-            window.open("{{ URL::to('admin/reporte/quetengopor/proyectos/pdf') }}/" + idproy);
+        function estado() { return $('input[name=estado]:checked').val(); }
+        function reporte() { return $('input[name=reporte-' + estado() + ']:checked'); }
+        function pide(campo) { return reporte().data('campos').split(' ').indexOf(campo) !== -1; }
+
+        // Muestra solo lo que necesita el reporte elegido
+        function pintar() {
+            $('.opcion').each(function () { $(this).toggleClass('elegida', $(this).find('input').prop('checked')); });
+            $('.reportes').each(function () { $(this).toggle($(this).data('estado') === estado()); });
+            $('[data-lista]').each(function () { $(this).toggle($(this).data('lista') === estado()); });
+            $('.campo').each(function () { $(this).toggle(pide($(this).data('campo'))); });
+
+            var firmas = reporte().data('firmas');
+            $('#enlace-firmas').toggle(!!firmas).attr('href', rutaFirmas + '?reporte=' + firmas);
         }
 
-        function generarPdfCompletado() {
-            var idtrans = $('#select-proyecto-completado').val();
-            if (!idtrans) { toastr.error('Proyecto es requerido'); return; }
-            window.open("{{ URL::to('admin/reporte/inventario/sobranteterminado/proy') }}/" + idtrans);
+        // ── Fechas del destino de sobrantes ───────────────────────
+        function cierre() { return $('#proyecto-cerrado option:selected').data('cierre') || ''; }
+
+        // Los sobrantes solo se mueven después del cierre: propone desde ese día hasta hoy
+        function ponerFechas() {
+            var hoy = new Date();
+            $('#fecha-desde').val(cierre()).attr('min', cierre());
+            $('#fecha-hasta').val(cierre() ? hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0') : '');
+            $('#ayuda-fechas').text(cierre() ? 'El proyecto se cerró el ' + textoCierre() + '. Las fechas empiezan desde ese día.' : '');
         }
 
-        function generarPdfDestino(tipo) {
-            var idtrans = $('#select-proyecto-destino').val();
-            if (!idtrans) { toastr.error('Proyecto es requerido'); return; }
+        function textoCierre() { return cierre().split('-').reverse().join('/'); }
 
-            var desde = $('#destino-fecha-desde').val();
-            var hasta = $('#destino-fecha-hasta').val();
+        // ── PDF ───────────────────────────────────────────────────
+        function generarPdf() {
+            var url = rutaReporte + '/' + reporte().val(), datos = {};
 
-            if (!desde || !hasta) {
-                toastr.error('Debe indicar la fecha desde y hasta');
-                return;
+            if (pide('proyecto')) {
+                var proyecto = $('#proyecto-' + estado()).val();
+                if (!proyecto) { toastr.error('Seleccione un proyecto'); return; }
+                url += '/' + proyecto + reporte().data('final');
             }
-            if (desde > hasta) {
-                toastr.error('La fecha "Desde" no puede ser mayor que la fecha "Hasta"');
-                return;
+            if (pide('fechas')) {
+                datos.desde = $('#fecha-desde').val();
+                datos.hasta = $('#fecha-hasta').val();
+                if (!datos.desde || !datos.hasta) { toastr.error('Indique las fechas "Desde" y "Hasta"'); return; }
+                if (datos.desde > datos.hasta) { toastr.error('La fecha "Desde" no puede ser mayor que "Hasta"'); return; }
+                if (cierre() && datos.desde < cierre()) { toastr.error('La fecha "Desde" no puede ser anterior al cierre: ' + textoCierre()); return; }
             }
-
-            var url = "{{ URL::to('admin/reporte/inventario/destino/sobrantes') }}/"
-                + idtrans + "/" + tipo
-                + "?desde=" + desde + "&hasta=" + hasta;
-
-            window.open(url);
-        }
-
-        function generarPdfDescriptivo() {
-            var idtrans = $('#select-proyecto-destino').val();
-            if (!idtrans) { toastr.error('Proyecto es requerido'); return; }
-
-            var desde = $('#destino-fecha-desde').val();
-            var hasta = $('#destino-fecha-hasta').val();
-
-            if (!desde || !hasta) {
-                toastr.error('Debe indicar la fecha desde y hasta');
-                return;
+            if (pide('materiales')) {
+                datos.ids = $('#materiales').val();
+                if (!datos.ids.length) { toastr.error('Seleccione al menos un material'); return; }
             }
-            if (desde > hasta) {
-                toastr.error('La fecha "Desde" no puede ser mayor que la fecha "Hasta"');
-                return;
-            }
+            if (pide('conteo')) datos.conteo = $('#conteo').prop('checked') ? 1 : 0;
 
-            var url = "{{ URL::to('admin/reporte/inventario/destino/sobrantesdescriptivo') }}/"
-                + idtrans
-                + "?desde=" + desde + "&hasta=" + hasta;
-
-            window.open(url);
+            window.open(url + ($.isEmptyObject(datos) ? '' : '?' + $.param(datos)));
         }
-
-        function actualizarPxConfig() {
-            var pxFirmas        = $('#config-px-firmas').val();
-            var pxObservaciones = $('#config-px-observaciones').val();
-
-            if (pxFirmas === '' || pxObservaciones === '') {
-                toastr.error('Ambos campos de píxeles son requeridos');
-                return;
-            }
-            if (parseInt(pxFirmas) < 0 || parseInt(pxObservaciones) < 0) {
-                toastr.error('Los valores no pueden ser negativos');
-                return;
-            }
-
-            axios.post("{{ route('admin.informacion.actualizar.px') }}", {
-                _token:           '{{ csrf_token() }}',
-                px_firmas:        pxFirmas,
-                px_observaciones: pxObservaciones
-            })
-                .then(function (response) {
-                    if (response.data.success === 1) {
-                        toastr.success('Configuración actualizada correctamente');
-                    } else {
-                        toastr.error('No se pudo actualizar la configuración');
-                    }
-                })
-                .catch(function () {
-                    toastr.error('Ocurrió un error al guardar');
-                });
-        }
-
-
-
-        function actualizarFirmasSobrantes() {
-
-            openLoading();
-
-            axios.post(urlAdmin + '/admin/firmas/proyectos/completado/actualizar', {
-                s_nombre1: document.getElementById('s_nombre1').value.trim(),
-                s_nombre2: document.getElementById('s_nombre2').value.trim()
-            })
-                .then((response) => {
-
-                    closeLoading();
-
-                    switch (response.data.success) {
-
-                        case 1:
-                            toastr.success('Información actualizada correctamente');
-                            break;
-
-                        case 0:
-                            toastr.error('No se encontró la información');
-                            break;
-
-                        case 99:
-                            toastr.error('Ocurrió un error al actualizar');
-                            break;
-
-                        default:
-                            toastr.error('Error al actualizar');
-                    }
-                })
-                .catch(() => {
-                    closeLoading();
-                    toastr.error('Error al actualizar');
-                });
-        }
-
-
-
-        function actualizarFirmasDestinoTraspaso() {
-
-            openLoading();
-
-            axios.post(urlAdmin + '/admin/firmas/proyectos/traspaso/actualizar', {
-                d_nombre1: document.getElementById('d_nombre1').value.trim(),
-                d_nombre2: document.getElementById('d_nombre2').value.trim()
-            })
-                .then((response) => {
-
-                    closeLoading();
-
-                    switch (response.data.success) {
-
-                        case 1:
-                            toastr.success('Información actualizada correctamente');
-                            break;
-
-                        case 0:
-                            toastr.error('No se encontró la información');
-                            break;
-
-                        case 99:
-                            toastr.error('Ocurrió un error al actualizar');
-                            break;
-
-                        default:
-                            toastr.error('Error al actualizar');
-                    }
-                })
-                .catch(() => {
-                    closeLoading();
-                    toastr.error('Error al actualizar');
-                });
-        }
-
-
-        function generarPdfTotalizado() {
-            window.open("{{ URL::to('admin/reporte/quetengopor/proyectos/totalizado/pdf') }}");
-        }
-
-        // ✅ Totalizado Desglosado - Precio Unitario (por proyecto activo, por lote, con Conteo Físico y Diferencia)
-        function generarPdfTotalizadoActivoDesglose() {
-            var idproy = $('#select-proyecto-activo').val();
-            if (!idproy) { toastr.error('Proyecto es requerido'); return; }
-
-            window.open("{{ URL::to('admin/reporte/quetengopor/proyectos/totalizado-desglosado/pdf') }}/" + idproy);
-        }
-
-        function seleccionarTodosMateriales() {
-            $('#select-materiales-consolidado option').prop('selected', true);
-            $('#select-materiales-consolidado').trigger('change');
-        }
-
-        function limpiarSeleccionMateriales() {
-            $('#select-materiales-consolidado').val(null).trigger('change');
-        }
-
-        function generarPdfConsolidadoMateriales() {
-            var ids = $('#select-materiales-consolidado').val();
-            if (!ids || ids.length === 0) {
-                toastr.error('Debe seleccionar al menos un material');
-                return;
-            }
-            var params = ids.map(id => 'ids[]=' + id).join('&');
-            window.open("{{ URL::to('admin/reporte/consolidado/materiales/pdf') }}?" + params);
-        }
-
-
-        function generarPdfTotalizadoCerrados() {
-            window.open("{{ URL::to('admin/reporte/cerrados/totalizado/pdf') }}");
-        }
-
-        function generarPdfTotalizadoCerradosPrecioDesglose() {
-            var conteo = $('#toggle-conteo-fisico-desglose').is(':checked') ? 1 : 0;
-            window.open("{{ URL::to('admin/reporte/cerrados/totalizado-desglosado/pdf') }}?conteo=" + conteo);
-        }
-
-        function limpiarSeleccionMaterialesCerrados() {
-            $('#select-materiales-cerrados').val(null).trigger('change');
-        }
-
-        function generarPdfConsolidadoMaterialesCerrados() {
-            var ids = $('#select-materiales-cerrados').val();
-            if (!ids || ids.length === 0) {
-                toastr.error('Debe seleccionar al menos un material');
-                return;
-            }
-            var params = ids.map(id => 'ids[]=' + id).join('&');
-            window.open("{{ URL::to('admin/reporte/cerrados/consolidado/materiales/pdf') }}?" + params);
-        }
-
-
-
-
-
-        function generarPdfConteoFisico() {
-            var id = $('#select-proyecto-cerrado-existencia').val();
-            if (!id) { toastr.error('Proyecto es requerido'); return; }
-            window.open("{{ URL::to('admin/reporte/cerrado/conteo/pdf') }}/" + id);
-        }
-
-
-        function generarPdfExistenciaLote() {
-            var id = $('#select-proyecto-cerrado-existencia').val();
-            if (!id) { toastr.error('Proyecto es requerido'); return; }
-            window.open("{{ URL::to('admin/reporte/cerrado/lote/pdf') }}/" + id);
-        }
-
-
-
-        function generarPdfTotalizadoPrecioActivo() {
-            var conteo = $('#toggle-conteo-fisico-activo').is(':checked') ? 1 : 0;
-            window.open("{{ URL::to('admin/reporte/quetengopor/proyectos/totalizado-precio/pdf') }}?conteo=" + conteo);
-        }
-
-
     </script>
 @endsection

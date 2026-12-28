@@ -17,222 +17,213 @@
     <link href="{{ asset('css/select2.min.css') }}" type="text/css" rel="stylesheet">
     <link href="{{ asset('css/select2-bootstrap-5-theme.min.css') }}" type="text/css" rel="stylesheet">
 
-    <li class="nav-item dropdown">
-        <a href="#" class="nav-link" data-toggle="dropdown">
-            <i class="fas fa-cogs"></i>
-            <span class="d-none d-md-inline">{{ Auth::guard('admin')->user()->nombre }}</span>
-        </a>
-        <div class="dropdown-menu dropdown-menu-right">
-            <a href="{{ route('admin.perfil') }}" class="dropdown-item">
-                <i class="fas fa-user mr-2"></i> Editar Perfil
-            </a>
-        </div>
-    </li>
-
-    <li class="nav-item">
-        <form action="{{ route('admin.logout') }}" method="POST" class="d-inline">
-            @csrf
-            <button type="submit" class="nav-link btn btn-link border-0 bg-transparent">
-                <i class="fas fa-sign-out-alt"></i>
-                <span class="d-none d-md-inline">Cerrar Sesión</span>
-            </button>
-        </form>
-    </li>
+    @include('backend.nombreusuario')
 @endsection
 
 @section('content')
+
+    <style>
+        .seccion-header {
+            background: linear-gradient(135deg, #1a3a6b 0%, #2156af 100%);
+            border-radius: 10px 10px 0 0;
+            padding: 12px 18px;
+        }
+        .seccion-header h3 {
+            color: #fff; font-size: 14px; font-weight: 700;
+            letter-spacing: .05em; text-transform: uppercase; margin: 0;
+        }
+        .card-info {
+            border: none; border-radius: 10px;
+            box-shadow: 0 2px 18px rgba(33,86,175,.13); margin-bottom: 20px;
+        }
+        .field-label {
+            font-size: 11px; font-weight: 700; color: #6b7a99;
+            text-transform: uppercase; letter-spacing: .06em;
+            margin-bottom: 5px; display: block;
+        }
+        .field-label small { text-transform: none; font-weight: 400; }
+
+        .tabla-azul { min-width: 1000px; }
+        .tabla-azul thead th {
+            background: #2f6bc9; color: #fff; font-size: 11px; font-weight: 700;
+            letter-spacing: .04em; text-transform: uppercase;
+            border-color: #2f6bc9; padding: 10px 12px; white-space: nowrap;
+        }
+        .tabla-azul tbody td { vertical-align: middle; font-size: 14px; padding: 9px 12px; }
+        .tabla-azul tfoot td { background: #f4f7fc; font-weight: 700; padding: 10px 12px; }
+        .tabla-azul .celda-proyecto { min-width: 260px; font-weight: 600; font-size: 13px; }
+        .tabla-azul .celda-descripcion { min-width: 160px; overflow-wrap: anywhere; }
+        .tabla-azul .celda-material { font-weight: 600; overflow-wrap: anywhere; }
+
+        /* Proyecto cerrado: el detalle es solo de consulta */
+        #modalDetalle .solo-lectura .col-acciones { display: none; }
+
+        .modal-azul { background: #2156af; }
+        .modal-azul .modal-title, .modal-azul .close { color: #fff; }
+    </style>
+
     <div id="divcontenedor">
 
-        {{-- ══ FILTROS ══ --}}
-        <section class="content" style="margin-bottom:0">
+        {{-- ══ Filtros ══ --}}
+        <section class="content">
             <div class="container-fluid">
-                <div class="card card-blue">
-                    <div class="card-header">
-                        <h3 class="card-title"><i class="fas fa-filter mr-1"></i> Filtros</h3>
+                <div class="card card-info">
+                    <div class="seccion-header">
+                        <h3><i class="fas fa-filter mr-2"></i>Filtros</h3>
                     </div>
                     <div class="card-body">
-                        <div class="row align-items-end">
-                            <div class="col-md-4">
-                                <label class="font-weight-bold">Proyecto</label>
-                                <select class="form-control" id="filtro-proyecto">
+                        <form class="row align-items-end" onsubmit="event.preventDefault(); filtrar();">
+                            <div class="col-12 form-group">
+                                <label class="field-label" for="filtro-proyecto">Proyecto</label>
+                                <select class="form-control" id="filtro-proyecto" style="width: 100%">
                                     <option value="">— Todos —</option>
                                     @foreach($arrayProyectos as $p)
-                                        <option value="{{ $p->id }}"
-                                                data-cerrado="{{ $p->transferido ? '1' : '0' }}">
-                                            {{ $p->nombre }}
-                                        </option>
+                                        <option value="{{ $p->id }}" data-cerrado="{{ $p->transferido ? '1' : '0' }}">{{ $p->nombre }}</option>
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-3">
-                                <label class="font-weight-bold">Fecha desde</label>
+                            <div class="col-md-3 form-group mb-md-0">
+                                <label class="field-label" for="filtro-fecha-desde">Fecha desde</label>
                                 <input type="date" class="form-control" id="filtro-fecha-desde">
                             </div>
-                            <div class="col-md-3">
-                                <label class="font-weight-bold">Fecha hasta</label>
+                            <div class="col-md-3 form-group mb-md-0">
+                                <label class="field-label" for="filtro-fecha-hasta">Fecha hasta</label>
                                 <input type="date" class="form-control" id="filtro-fecha-hasta">
                             </div>
-                            <div class="col-md-2">
-                                <button class="btn btn-primary btn-block mb-1" onclick="recargar()">
-                                    <i class="fas fa-search mr-1"></i> Filtrar
-                                </button>
-                                <button class="btn btn-secondary btn-block" onclick="limpiarFiltros()">
+                            <div class="col-md-6 text-right">
+                                <button type="button" class="btn btn-outline-secondary mr-2" onclick="limpiarFiltros()">
                                     <i class="fas fa-times mr-1"></i> Limpiar
                                 </button>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-search mr-1"></i> Filtrar
+                                </button>
                             </div>
-                        </div>
+                        </form>
                     </div>
                 </div>
             </div>
         </section>
 
-        {{-- ══ TABLA ══ --}}
+        {{-- ══ Listado ══ --}}
         <section class="content">
             <div class="container-fluid">
-                <div class="card card-blue">
-                    <div class="card-header">
-                        <h3 class="card-title">Listado de Entradas</h3>
+                <div class="card card-info">
+                    <div class="seccion-header">
+                        <h3><i class="fas fa-list mr-2"></i>Listado de entradas</h3>
                     </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-12">
-                                <div id="tablaDatatable"></div>
-                            </div>
-                        </div>
-                    </div>
+                    <div class="card-body" id="tablaDatatable"></div>
                 </div>
             </div>
         </section>
     </div>
 
-    {{-- Modal Editar Entrada --}}
-    <div class="modal fade" id="modalEditar" tabindex="-1" role="dialog">
-        <div class="modal-dialog modal-md" role="document">
-            <div class="modal-content">
-                <div class="modal-header bg-warning">
-                    <h5 class="modal-title text-white">
-                        <i class="fas fa-edit mr-2"></i>Editar Entrada
-                    </h5>
-                    <button type="button" class="close text-white" data-dismiss="modal">
-                        <span>&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    <form id="formulario-editar">
-                        <input type="hidden" id="id-editar">
-                        <div class="form-group">
-                            <label>Fecha <span class="text-danger">*</span></label>
-                            <input type="date" id="fecha-editar" class="form-control">
-                        </div>
-                        <div class="form-group">
-                            <label>Factura</label>
-                            <input type="text" id="factura-editar" class="form-control"
-                                   placeholder="Número de factura (opcional)" maxlength="100">
-                        </div>
-                        <div class="form-group">
-                            <label>Descripción</label>
-                            <textarea id="descripcion-editar" class="form-control"
-                                      rows="3" maxlength="800" placeholder="Descripción opcional"></textarea>
-                        </div>
-                    </form>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-warning" onclick="editar()">
-                        <i class="fas fa-save mr-1"></i>Guardar cambios
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Modal Detalle Entrada --}}
+    {{-- ══ Modal: detalle de la entrada ══ --}}
     <div class="modal fade" id="modalDetalle" tabindex="-1" role="dialog">
-        <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
             <div class="modal-content">
-                <div class="modal-header bg-info">
-                    <h5 class="modal-title text-white">
-                        <i class="fas fa-list mr-2"></i>
-                        Detalle de Entrada —
-                        <span id="detalle-proyecto"></span>
-                        <small class="ml-2" id="detalle-fecha"></small>
-                        <span id="detalle-badge-cerrado" class="badge badge-danger ml-2" style="display:none;">
-                            Proyecto Cerrado
-                        </span>
-                    </h5>
-                    <button type="button" class="close text-white" data-dismiss="modal">
-                        <span>&times;</span>
-                    </button>
+                <div class="modal-header modal-azul">
+                    <h4 class="modal-title"><i class="fas fa-list mr-2"></i>Detalle de Entrada <span id="detalle-numero"></span></h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="modal-body">
-                    <div id="detalle-loading" class="text-center py-4">
-                        <i class="fas fa-spinner fa-spin fa-2x"></i>
-                    </div>
-                    <div id="detalle-contenido" style="display:none;">
-                        <table class="table table-bordered table-striped table-sm">
-                            <thead class="thead-dark">
+                    <p class="font-weight-bold mb-1" id="detalle-proyecto"></p>
+                    <p class="text-muted">
+                        <i class="fas fa-calendar-alt mr-1"></i><span id="detalle-fecha"></span>
+                        <span id="detalle-badge-cerrado" class="badge badge-danger ml-2">Proyecto cerrado: solo consulta</span>
+                    </p>
+                    <div id="detalle-aviso" class="text-center text-muted py-4"></div>
+                    <div id="detalle-contenido" class="table-responsive">
+                        <table class="table table-bordered table-sm tabla-azul mb-0">
+                            <thead>
                             <tr>
                                 <th>#</th>
-                                <th>Detalle</th>
-                                <th>Marca</th>
                                 <th>Material</th>
-                                <th class="text-center">Cantidad</th>
-                                <th class="text-right">Precio unitario</th>
-                                <th id="detalle-col-accion" class="text-center">Acciones</th>
+                                <th>Marca</th>
+                                <th>Detalle</th>
+                                <th>U/M</th>
+                                <th class="text-right">Cantidad</th>
+                                <th class="text-right">Precio Unit.</th>
+                                <th class="text-right">Total</th>
+                                <th class="text-center col-acciones">Opciones</th>
                             </tr>
                             </thead>
                             <tbody id="detalle-tbody"></tbody>
+                            <tfoot>
+                            <tr>
+                                <td colspan="7" class="text-right">TOTAL GENERAL</td>
+                                <td class="text-right text-success" id="detalle-total"></td>
+                                <td class="col-acciones"></td>
+                            </tr>
+                            </tfoot>
                         </table>
-                    </div>
-                    <div id="detalle-vacio" class="text-center text-muted py-4" style="display:none;">
-                        <i class="fas fa-inbox fa-2x mb-2"></i>
-                        <p>Esta entrada no tiene materiales registrados.</p>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- Modal Editar Detalle --}}
-    <div class="modal fade" id="modalEditarDetalle" tabindex="-1" role="dialog">
-        <div class="modal-dialog modal-lg" role="document">
+    {{-- ══ Modal: editar entrada ══ --}}
+    <div class="modal fade" id="modalEditar" tabindex="-1" role="dialog">
+        <div class="modal-dialog" role="document">
             <div class="modal-content">
-                <div class="modal-header bg-warning">
-                    <h5 class="modal-title text-white">
-                        <i class="fas fa-edit mr-2"></i>Editar Material
-                    </h5>
-                    <button type="button" class="close text-white" data-dismiss="modal">
-                        <span>&times;</span>
-                    </button>
+                <div class="modal-header modal-azul">
+                    <h4 class="modal-title"><i class="fas fa-edit mr-2"></i>Editar Entrada</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
                 </div>
-                <div class="modal-body">
-                    <form id="formulario-editar-detalle">
+                <form id="formulario-editar" onsubmit="event.preventDefault(); editar();">
+                    <div class="modal-body">
+                        <input type="hidden" id="id-editar">
+                        <div class="form-group">
+                            <label class="field-label" for="fecha-editar">Fecha <span class="text-danger">*</span></label>
+                            <input type="date" id="fecha-editar" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label class="field-label" for="factura-editar">Factura <small>(Opcional)</small></label>
+                            <input type="text" id="factura-editar" class="form-control" autocomplete="off" maxlength="100" placeholder="No. de factura">
+                        </div>
+                        <div class="form-group mb-0">
+                            <label class="field-label" for="descripcion-editar">Descripción <small>(Opcional)</small></label>
+                            <textarea id="descripcion-editar" class="form-control" rows="3" maxlength="800"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer justify-content-between">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
+                        <button type="submit" class="btn btn-success"><i class="fas fa-save mr-1"></i> Guardar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- ══ Modal: editar material del detalle ══ --}}
+    <div class="modal fade" id="modalEditarDetalle" tabindex="-1" role="dialog">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header modal-azul">
+                    <h4 class="modal-title"><i class="fas fa-edit mr-2"></i>Editar Material</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <form id="formulario-editar-detalle" onsubmit="event.preventDefault(); editarDetalle();">
+                    <div class="modal-body">
                         <input type="hidden" id="detalle-id-editar">
+                        <p class="font-weight-bold" id="detalle-material-editar"></p>
                         <div class="form-group">
-                            <label>Material</label>
-                            <input type="text" id="detalle-material-editar" class="form-control" disabled>
+                            <label class="field-label" for="detalle-codigo-editar">Detalle <small>(Opcional)</small></label>
+                            <input type="text" id="detalle-codigo-editar" class="form-control" autocomplete="off" maxlength="100">
                         </div>
-                        <div class="form-group">
-                            <label>Detalle (Opcional)</label>
-                            <input type="text" autocomplete="off" id="detalle-codigo-editar" class="form-control"
-                                   maxlength="100" placeholder="Código (opcional)">
+                        <div class="form-group mb-0">
+                            <label class="field-label" for="detalle-precio-editar">Precio unitario <span class="text-danger">*</span> <small>(máx. 4 decimales)</small></label>
+                            <input type="number" id="detalle-precio-editar" class="form-control" step="any" min="0" placeholder="0.00">
                         </div>
-                        <div class="form-group">
-                            <label>Precio unitario <span class="text-danger">*</span></label>
-                            <input type="number" id="detalle-precio-editar" class="form-control"
-                                   step="0.0001" min="0" placeholder="0.0000">
-                        </div>
-                    </form>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-warning" onclick="editarDetalle()">
-                        <i class="fas fa-save mr-1"></i>Guardar
-                    </button>
-                </div>
+                    </div>
+                    <div class="modal-footer justify-content-between">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
+                        <button type="submit" class="btn btn-success" formnovalidate><i class="fas fa-save mr-1"></i> Guardar</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -244,469 +235,313 @@
     <script src="{{ asset('js/alertaPersonalizada.js') }}"></script>
     <script src="{{ asset('js/select2.min.js') }}" type="text/javascript"></script>
 
+    {{-- Esta página usa SweetAlert2 v8: el ícono se indica con "type" --}}
     <script>
-        $(function () {
-            const ruta = "{{ url('/admin/historial/entradas/tabla') }}";
+        var RUTA_TABLA = "{{ url('/admin/historial/entradas/tabla') }}";
+        var AVISO_INICIAL = '<div class="text-center text-muted py-5"><i class="fas fa-filter fa-2x mb-2 d-block"></i>' +
+            'Elija un proyecto o un rango de fechas y presione <strong>Filtrar</strong>.<br>Sin filtros se muestra todo el historial.</div>';
 
-            // ── Select2 con badge de estado ───────────────────────
+        var filtros = {};           // los filtros con que se cargó el listado
+        var numeroCarga = 0;
+        var entradaActual = null;   // entrada abierta en el detalle: { id, cerrado }
+        var materiales = [];        // sus materiales
+        var numeroDetalle = 0;
+
+        $(function () {
+            $('#tablaDatatable').html(AVISO_INICIAL);
+
+            function conEstado(data) {
+                if (!data.id) return data.text;
+                var cerrado = $(data.element).data('cerrado') == 1;
+                return $('<span>').text(data.text + ' ')
+                    .append($('<span>').addClass('badge ' + (cerrado ? 'badge-danger' : 'badge-success')).text(cerrado ? 'Cerrado' : 'En ejecución'));
+            }
+
             $('#filtro-proyecto').select2({
                 theme: 'bootstrap-5',
                 placeholder: '— Todos —',
                 allowClear: true,
-                language: { noResults: function () { return 'No encontrado'; } },
-                templateResult: function (data) {
-                    if (!data.id) return data.text;
-                    var cerrado = $(data.element).data('cerrado') == '1';
-                    return $('<span class="d-flex align-items-center justify-content-between">')
-                        .append($('<span>').text(data.text))
-                        .append($('<span>')
-                            .addClass(cerrado ? 'badge badge-danger ml-2' : 'badge badge-success ml-2')
-                            .text(cerrado ? 'Cerrado' : 'Activo')
-                        );
-                },
-                templateSelection: function (data) {
-                    if (!data.id) return data.text;
-                    var cerrado = $(data.element).data('cerrado') == '1';
-                    return $('<span>')
-                        .append($('<span>').text(data.text))
-                        .append($('<span>')
-                            .addClass(cerrado ? 'badge badge-danger ml-2' : 'badge badge-success ml-2')
-                            .text(cerrado ? 'Cerrado' : 'Activo')
-                        );
-                }
+                language: { noResults: function () { return 'Búsqueda no encontrada'; } },
+                templateResult: conEstado,
+                templateSelection: conEstado
             });
 
-            // ── DataTable ─────────────────────────────────────────
-            function initDataTable() {
-                if ($.fn.DataTable.isDataTable('#tabla')) {
-                    $('#tabla').DataTable().destroy();
-                }
-                $('#tabla').DataTable({
-                    paging: true,
-                    lengthChange: true,
-                    searching: true,
-                    ordering: true,
-                    info: true,
-                    autoWidth: false,
-                    responsive: true,
-                    pagingType: "full_numbers",
-                    lengthMenu: [[50, 100, -1], [50, 100, "Todo"]],
-                    language: {
-                        sProcessing:   "Procesando...",
-                        sLengthMenu:   "Mostrar _MENU_ registros",
-                        sZeroRecords:  "No se encontraron resultados",
-                        sEmptyTable:   "Ningún dato disponible en esta tabla",
-                        sInfo:         "Mostrando _START_ a _END_ de _TOTAL_ registros",
-                        sInfoEmpty:    "Mostrando 0 a 0 de 0 registros",
-                        sInfoFiltered: "(filtrado de _MAX_ registros)",
-                        sSearch:       "Buscar:",
-                        oPaginate: {
-                            sFirst: "Primero", sLast: "Último",
-                            sNext: "Siguiente", sPrevious: "Anterior"
-                        }
-                    },
-                    dom:
-                        "<'row align-items-center'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6 text-md-right'f>>" +
-                        "tr" +
-                        "<'row align-items-center'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>"
-                });
-                $('#tabla_length select').addClass('form-control form-control-sm');
-                $('#tabla_filter input').addClass('form-control form-control-sm').css('display', 'inline-block');
-            }
-
-            // ── Cargar tabla con filtros ──────────────────────────
-            function cargarTabla() {
-                const proyecto   = $('#filtro-proyecto').val();
-                const fechaDesde = $('#filtro-fecha-desde').val();
-                const fechaHasta = $('#filtro-fecha-hasta').val();
-
-                const params = new URLSearchParams();
-                if (proyecto)   params.append('proyecto',    proyecto);
-                if (fechaDesde) params.append('fecha_desde', fechaDesde);
-                if (fechaHasta) params.append('fecha_hasta', fechaHasta);
-
-                const url = params.toString() ? ruta + '?' + params.toString() : ruta;
-
-                $('#tablaDatatable').load(url, function () {
-                    initDataTable();
-                });
-            }
-
-            window.recargar = function () { cargarTabla(); };
-
-            window.limpiarFiltros = function () {
-                $('#filtro-proyecto').val('').trigger('change');
-                $('#filtro-fecha-desde').val('');
-                $('#filtro-fecha-hasta').val('');
-                cargarTabla();
-            };
-
-            cargarTabla();
-
-            // ── Delegación de evento para botón editar detalle ────
-            $(document).on('click', '.btn-editar-detalle', function () {
-                const btn = $(this);
-                modalEditarDetalle(
-                    btn.data('id'),
-                    btn.data('material'),
-                    btn.data('codigo'),
-                    btn.data('precio')
-                );
-            });
-
-            // ── Delegación de evento para botón eliminar detalle ──
-            $(document).on('click', '.btn-eliminar-detalle', function () {
-                const btn = $(this);
-                eliminarDetalle(
-                    btn.data('id'),
-                    btn.data('material')
-                );
+            // Al cerrar una ventana que estaba sobre otra, la de abajo debe seguir desplazándose
+            $('.modal').on('hidden.bs.modal', function () {
+                if ($('.modal.show').length) $('body').addClass('modal-open');
             });
         });
-    </script>
 
-    <script>
+        function escapar(texto) {
+            return $('<div>').text(texto == null ? '' : texto).html();
+        }
 
-        // ── Editar cabecera ───────────────────────────────────────
+        function dinero(valor, maximo) {
+            return '$' + valor.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: maximo || 2 });
+        }
+
+        // ── Listado ───────────────────────────────────────────────
+        function filtrar() {
+            var desde = $('#filtro-fecha-desde').val(), hasta = $('#filtro-fecha-hasta').val();
+            if (desde && hasta && desde > hasta) { toastr.error('La fecha desde no puede ser mayor que la fecha hasta'); return; }
+
+            filtros = { proyecto: $('#filtro-proyecto').val() || '', fecha_desde: desde, fecha_hasta: hasta };
+            cargarTabla();
+        }
+
+        function limpiarFiltros() {
+            numeroCarga++;
+            $('#filtro-proyecto').val('').trigger('change');
+            $('#filtro-fecha-desde, #filtro-fecha-hasta').val('');
+            $('#tablaDatatable').html(AVISO_INICIAL);
+        }
+
+        // Después de un cambio: mismos filtros, búsqueda, orden y página
+        function recargar() {
+            if (!$.fn.DataTable.isDataTable('#tabla')) { cargarTabla(); return; }
+            var t = $('#tabla').DataTable();
+            cargarTabla({ busqueda: t.search(), pagina: t.page(), largo: t.page.len(), orden: t.order() });
+        }
+
+        function cargarTabla(previo) {
+            var numero = ++numeroCarga;
+            $('#tablaDatatable').html('<div class="text-center text-muted py-5"><i class="fas fa-spinner fa-spin fa-2x mb-2 d-block"></i>Cargando entradas…</div>');
+
+            $.get(RUTA_TABLA, filtros)
+                .done(function (html) {
+                    if (numero !== numeroCarga) return;
+                    $('#tablaDatatable').html(html);
+                    if ($('#tabla').length) iniciarTabla(previo);
+                })
+                .fail(function () {
+                    if (numero !== numeroCarga) return;
+                    $('#tablaDatatable').html('<div class="text-center text-muted py-5">No se pudo cargar el listado. Presione Filtrar de nuevo.</div>');
+                    toastr.error('Error al cargar las entradas');
+                });
+        }
+
+        function iniciarTabla(previo) {
+            var tabla = $('#tabla').DataTable({
+                order: previo ? previo.orden : [[0, 'desc']], // fecha, lo más reciente primero
+                columnDefs: [{ targets: -1, orderable: false, searchable: false }],
+                autoWidth: false,
+                responsive: false,
+                pageLength: previo ? previo.largo : 50,
+                pagingType: 'full_numbers',
+                lengthMenu: [[50, 100, -1], [50, 100, 'Todo']],
+                language: {
+                    sLengthMenu: 'Mostrar _MENU_ registros',
+                    sZeroRecords: 'No se encontraron resultados',
+                    sInfo: 'Mostrando _START_ a _END_ de _TOTAL_ registros',
+                    sInfoEmpty: 'Mostrando 0 a 0 de 0 registros',
+                    sInfoFiltered: '(filtrado de _MAX_ registros)',
+                    sSearch: 'Buscar:',
+                    oPaginate: { sFirst: 'Primero', sLast: 'Último', sNext: 'Siguiente', sPrevious: 'Anterior' }
+                },
+                dom:
+                    "<'row align-items-center'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6 text-md-right'f>>" +
+                    "tr" +
+                    "<'row align-items-center'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>"
+            });
+
+            if (previo) {
+                tabla.search(previo.busqueda).draw();
+                tabla.page(Math.min(previo.pagina, Math.max(tabla.page.info().pages - 1, 0))).draw('page');
+            }
+        }
+
+        // ── Editar entrada ────────────────────────────────────────
         function modalEditar(id) {
             openLoading();
-            document.getElementById('formulario-editar').reset();
-
             axios.post(urlAdmin + '/admin/historial/entradas/informacion', { id: id })
-                .then((response) => {
+                .then(function (response) {
                     closeLoading();
-                    if (response.data.success === 1) {
-                        const e = response.data.entrada;
-                        $('#id-editar').val(e.id);
-                        $('#fecha-editar').val(e.fecha);
-                        $('#factura-editar').val(e.factura ?? '');
-                        $('#descripcion-editar').val(e.descripcion ?? '');
-                        $('#modalEditar').modal('show');
-                    } else {
-                        toastr.error('No se pudo cargar la información');
-                    }
+                    if (response.data.success !== 1) { toastr.error('No se pudo cargar la información'); return; }
+                    var e = response.data.entrada;
+                    $('#id-editar').val(e.id);
+                    $('#fecha-editar').val((e.fecha || '').substring(0, 10));
+                    $('#factura-editar').val(e.factura || '');
+                    $('#descripcion-editar').val(e.descripcion || '');
+                    $('#modalEditar').modal('show');
                 })
-                .catch(() => { closeLoading(); toastr.error('Error al obtener información'); });
+                .catch(function () { closeLoading(); toastr.error('Error al obtener información'); });
         }
 
         function editar() {
-            const id          = $('#id-editar').val();
-            const fecha       = $('#fecha-editar').val().trim();
-            const factura     = $('#factura-editar').val().trim();
-            const descripcion = $('#descripcion-editar').val().trim();
-
-            if (fecha === '')             { toastr.error('La fecha es requerida'); return; }
-            if (factura.length > 100)     { toastr.error('Factura máximo 100 caracteres'); return; }
-            if (descripcion.length > 800) { toastr.error('Descripción máximo 800 caracteres'); return; }
+            if (!$('#fecha-editar').val()) { toastr.error('Fecha es requerida'); return; }
 
             openLoading();
-            const formData = new FormData();
-            formData.append('id',          id);
-            formData.append('fecha',       fecha);
-            formData.append('factura',     factura);
-            formData.append('descripcion', descripcion);
-
-            axios.post(urlAdmin + '/admin/historial/entradas/editar', formData)
-                .then((response) => {
+            axios.post(urlAdmin + '/admin/historial/entradas/editar', {
+                id: $('#id-editar').val(),
+                fecha: $('#fecha-editar').val(),
+                factura: $('#factura-editar').val().trim(),
+                descripcion: $('#descripcion-editar').val().trim()
+            })
+                .then(function (response) {
                     closeLoading();
-                    if (response.data.success === 1) {
-                        toastr.success('Entrada actualizada correctamente');
-                        $('#modalEditar').modal('hide');
-                        recargar();
-                    } else {
-                        toastr.error('Error al actualizar');
-                    }
+                    if (response.data.success !== 1) { toastr.error(response.data.msg || 'Error al actualizar'); return; }
+                    toastr.success('Entrada actualizada correctamente');
+                    $('#modalEditar').modal('hide');
+                    recargar();
                 })
-                .catch(() => { closeLoading(); toastr.error('Error al actualizar'); });
+                .catch(function () { closeLoading(); toastr.error('Error al actualizar'); });
         }
 
-        // ── Eliminar entrada completa ─────────────────────────────
-        function eliminar(id) {
+        // ── Eliminar (entrada completa o un material) ─────────────
+        function confirmarBorrado(titulo, html, accion) {
             Swal.fire({
-                title: '¿Eliminar entrada?',
-                text: 'Se eliminarán también todos los detalles relacionados. Esta acción no se puede deshacer.',
+                title: titulo,
+                html: html,
                 type: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',
                 cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Sí, eliminar',
-                cancelButtonText: 'Cancelar'
-            }).then((result) => {
-                if (result.value) {
-                    openLoading();
-                    axios.post(urlAdmin + '/admin/historial/entradas/eliminar', { id: id })
-                        .then((response) => {
-                            closeLoading();
-
-                            switch (response.data.success) {
-
-                                case 1:
-                                    toastr.success('Entrada eliminada correctamente');
-                                    recargar();
-                                    break;
-
-                                case 2:
-                                    Swal.fire({
-                                        title: 'No se puede eliminar',
-                                        text:  response.data.msg ||
-                                            'Esta entrada tiene reservas ya despachadas y no puede eliminarse.',
-                                        icon:  'warning',
-                                        confirmButtonColor: '#d33',
-                                        confirmButtonText:  'Entendido'
-                                    });
-                                    break;
-
-                                case 3:
-                                    Swal.fire({
-                                        title: 'No se puede eliminar aquí',
-                                        text:  response.data.msg ||
-                                            'Esta entrada proviene de una transferencia. Elimínela desde el Historial de Transferencias.',
-                                        icon:  'info',
-                                        confirmButtonColor: '#2156af',
-                                        confirmButtonText:  'Entendido'
-                                    });
-                                    break;
-
-                                case 0:
-                                    toastr.error('La entrada no existe o ya fue eliminada');
-                                    recargar();
-                                    break;
-
-                                case 99:
-                                    toastr.error('Ocurrió un error al eliminar. Intente nuevamente.');
-                                    break;
-
-                                default:
-                                    toastr.error('Error al eliminar');
-                            }
-                        })
-                        .catch(() => { closeLoading(); toastr.error('Error al eliminar'); });
-                }
-            });
+                cancelButtonText: 'Cancelar',
+                confirmButtonText: 'Sí, eliminar'
+            }).then(function (result) { if (result.value) accion(); });
         }
 
-        // ── Detalle entrada ───────────────────────────────────────
-        function verDetalle(id, proyecto, fecha, cerrado) {
-            $('#detalle-id-editar').data('entrada-id', id);
-            $('#detalle-proyecto').text(proyecto);
-            $('#detalle-fecha').text(fecha);
-            $('#detalle-tbody').html('');
-            $('#detalle-contenido').hide();
-            $('#detalle-vacio').hide();
-            $('#detalle-loading').show();
+        // El servidor explica en "msg" por qué no se puede eliminar
+        function avisoNoEliminado(data) {
+            if (data.success === 0) toastr.error('El registro no existe o ya fue eliminado');
+            else if (data.success === 99 || !data.msg) toastr.error('Error al eliminar');
+            else Swal.fire({ title: 'No se puede eliminar', text: data.msg, type: 'warning', confirmButtonColor: '#2156af', confirmButtonText: 'Entendido' });
+        }
 
-            if (cerrado) {
-                $('#detalle-badge-cerrado').show();
-                $('#detalle-col-accion').hide();
-            } else {
-                $('#detalle-badge-cerrado').hide();
-                $('#detalle-col-accion').show();
-            }
+        function eliminar(id) {
+            confirmarBorrado('¿Eliminar entrada #' + id + '?',
+                'Se eliminarán también todos sus materiales. Esta acción no se puede deshacer.',
+                function () {
+                    openLoading();
+                    axios.post(urlAdmin + '/admin/historial/entradas/eliminar', { id: id })
+                        .then(function (response) {
+                            closeLoading();
+                            if (response.data.success === 1) toastr.success('Entrada eliminada correctamente');
+                            else avisoNoEliminado(response.data);
+                            if (response.data.success <= 1) recargar();
+                        })
+                        .catch(function () { closeLoading(); toastr.error('Error al eliminar'); });
+                });
+        }
+
+        // ── Detalle ───────────────────────────────────────────────
+        function verDetalle(boton) {
+            var d = boton.dataset;
+            entradaActual = { id: d.id, cerrado: d.cerrado === '1' };
+
+            $('#detalle-numero').text('#' + d.id);
+            $('#detalle-proyecto').text(d.proyecto);
+            $('#detalle-fecha').text(d.fecha);
+            $('#detalle-badge-cerrado').toggle(entradaActual.cerrado);
+            $('#detalle-contenido').toggleClass('solo-lectura', entradaActual.cerrado);
 
             $('#modalDetalle').modal('show');
+            cargarDetalle();
+        }
 
-            axios.post(urlAdmin + '/admin/historial/entradas/detalle', { id: id })
-                .then((response) => {
-                    $('#detalle-loading').hide();
-                    if (response.data.success === 1 && response.data.detalle.length > 0) {
-                        let html = '';
-                        response.data.detalle.forEach((fila, index) => {
-                            // ✅ Botones con data-* para evitar problemas con caracteres especiales
-                            let botones = '';
-                            if (!cerrado) {
-                                botones = `
-                                    <button type="button"
-                                            class="btn btn-warning btn-xs btn-editar-detalle mr-1"
-                                            title="Editar"
-                                            data-id="${fila.id}"
-                                            data-material="${fila.material}"
-                                            data-codigo="${fila.codigo ?? ''}"
-                                            data-precio="${fila.precio_raw}">
-                                        <i class="fas fa-edit"></i>
-                                    </button>
-                                    <button type="button"
-                                            class="btn btn-danger btn-xs btn-eliminar-detalle"
-                                            title="Eliminar"
-                                            data-id="${fila.id}"
-                                            data-material="${fila.material}">
-                                        <i class="fas fa-trash"></i>
-                                    </button>`;
-                            }
+        function cargarDetalle() {
+            var numero = ++numeroDetalle;
+            $('#detalle-contenido').hide();
+            $('#detalle-aviso').html('<i class="fas fa-spinner fa-spin fa-2x"></i>').show();
 
-                            html += `
-                                <tr>
-                                    <td>${index + 1}</td>
-                                    <td>${fila.codigo ?? ''}</td>
-                                    <td>${fila.marca ?? ''}</td>
-                                    <td>${fila.material}</td>
-                                    <td class="text-center">${fila.cantidad_inicial}</td>
-                                    <td class="text-right">$${fila.precio}</td>
-                                    <td class="text-center text-nowrap">${botones}</td>
-                                </tr>`;
-                        });
-                        $('#detalle-tbody').html(html);
-                        $('#detalle-contenido').show();
-                    } else {
-                        $('#detalle-vacio').show();
-                    }
+            axios.post(urlAdmin + '/admin/historial/entradas/detalle', { id: entradaActual.id })
+                .then(function (response) {
+                    if (numero !== numeroDetalle) return; // ya se abrió otra entrada
+                    materiales = response.data.detalle || [];
+                    pintarDetalle();
                 })
-                .catch(() => {
-                    $('#detalle-loading').hide();
-                    $('#detalle-vacio').show();
+                .catch(function () {
+                    if (numero !== numeroDetalle) return;
+                    $('#detalle-aviso').text('No se pudo cargar el detalle.');
                     toastr.error('Error al cargar el detalle');
                 });
         }
 
-        // ── Editar fila de detalle ────────────────────────────────
-        function modalEditarDetalle(id, material, codigo, precio) {
-            document.getElementById('formulario-editar-detalle').reset();
-            $('#detalle-id-editar').val(id);
-            $('#detalle-material-editar').val(material);
-            $('#detalle-codigo-editar').val(codigo !== '' ? codigo : '');
-            $('#detalle-precio-editar').val(precio);
+        function pintarDetalle() {
+            if (!materiales.length) { $('#detalle-aviso').text('Esta entrada no tiene materiales registrados.'); return; }
+
+            var totalGeneral = 0;
+            $('#detalle-tbody').html(materiales.map(function (m, i) {
+                var total = Number(m.precio_raw) * Number(m.cantidad_inicial);
+                totalGeneral += total;
+
+                return '<tr>' +
+                    '<td class="text-muted">' + (i + 1) + '</td>' +
+                    '<td class="celda-material">' + escapar(m.material) + '</td>' +
+                    '<td>' + escapar(m.marca) + '</td>' +
+                    '<td>' + escapar(m.codigo) + '</td>' +
+                    '<td>' + escapar(m.unidad_medida) + '</td>' +
+                    '<td class="text-right">' + Number(m.cantidad_inicial).toLocaleString('en-US') + '</td>' +
+                    '<td class="text-right">' + dinero(Number(m.precio_raw), 4) + '</td>' +
+                    '<td class="text-right font-weight-bold">' + dinero(total) + '</td>' +
+                    '<td class="text-center text-nowrap col-acciones">' +
+                    '<button type="button" class="btn btn-primary btn-xs mr-1" onclick="modalEditarDetalle(' + i + ')"><i class="fas fa-edit"></i> Editar</button>' +
+                    '<button type="button" class="btn btn-danger btn-xs" onclick="eliminarDetalle(' + i + ')"><i class="fas fa-trash"></i> Borrar</button>' +
+                    '</td></tr>';
+            }).join(''));
+
+            $('#detalle-total').text(dinero(totalGeneral));
+            $('#detalle-aviso').hide();
+            $('#detalle-contenido').show();
+        }
+
+        function modalEditarDetalle(indice) {
+            var m = materiales[indice];
+            $('#detalle-id-editar').val(m.id);
+            $('#detalle-material-editar').text(m.material);
+            $('#detalle-codigo-editar').val(m.codigo);
+            $('#detalle-precio-editar').val(Number(m.precio_raw));
             $('#modalEditarDetalle').modal('show');
         }
 
         function editarDetalle() {
-            const id     = $('#detalle-id-editar').val();
-            const codigo = $('#detalle-codigo-editar').val().trim();
-            const precio = $('#detalle-precio-editar').val().trim();
-
-            if (precio === '' || isNaN(precio) || parseFloat(precio) < 0) {
-                toastr.error('Precio inválido'); return;
-            }
-            if (codigo.length > 100) {
-                toastr.error('Código máximo 100 caracteres'); return;
+            var precio = $('#detalle-precio-editar').val().trim();
+            // La base guarda hasta 6 enteros y 4 decimales
+            if (precio === '' || !/^(\d{1,6}(\.\d{0,4})?|\.\d{1,4})$/.test(precio)) {
+                toastr.error('Precio debe ser positivo, menor que 1 millón y de máximo 4 decimales');
+                return;
             }
 
             openLoading();
-            const formData = new FormData();
-            formData.append('id',     id);
-            formData.append('codigo', codigo);
-            formData.append('precio', precio);
-
-            axios.post(urlAdmin + '/admin/historial/entradas/detalle/editar', formData)
-                .then((response) => {
+            axios.post(urlAdmin + '/admin/historial/entradas/detalle/editar', {
+                id: $('#detalle-id-editar').val(),
+                codigo: $('#detalle-codigo-editar').val().trim(),
+                precio: precio
+            })
+                .then(function (response) {
                     closeLoading();
-                    if (response.data.success === 1) {
-                        toastr.success('Actualizado correctamente');
-                        $('#modalEditarDetalle').modal('hide');
-
-                        const entradaId = $('#detalle-id-editar').data('entrada-id');
-                        const proyecto  = $('#detalle-proyecto').text();
-                        const fecha     = $('#detalle-fecha').text();
-                        const cerrado   = $('#detalle-badge-cerrado').is(':visible') ? 1 : 0;
-                        verDetalle(entradaId, proyecto, fecha, cerrado);
-                    } else {
-                        toastr.error('Error al actualizar');
-                    }
+                    if (response.data.success !== 1) { toastr.error(response.data.msg || 'Error al actualizar'); return; }
+                    toastr.success('Actualizado correctamente');
+                    $('#modalEditarDetalle').modal('hide');
+                    cargarDetalle();
+                    recargar(); // cambia el total de la entrada
                 })
-                .catch(() => { closeLoading(); toastr.error('Error al actualizar'); });
+                .catch(function () { closeLoading(); toastr.error('Error al actualizar'); });
         }
 
-        // ── Eliminar fila de detalle ──────────────────────────────
-        function eliminarDetalle(id, material) {
-            Swal.fire({
-                title: '¿Eliminar material?',
-                html: `Se eliminará el material: <b>${material}</b><br><br>
-               <small class="text-muted">Si es el último material de esta entrada, la entrada completa también será eliminada.</small>`,
-                type: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Sí, eliminar',
-                cancelButtonText: 'Cancelar'
-            }).then((result) => {
-                if (result.value) {
+        function eliminarDetalle(indice) {
+            var m = materiales[indice];
+            confirmarBorrado('¿Eliminar material?',
+                '<b>' + escapar(m.material) + '</b>' +
+                (materiales.length === 1 ? '<br><br>Es el único material de esta entrada, así que la entrada completa también se eliminará.' : ''),
+                function () {
                     openLoading();
-                    axios.post(urlAdmin + '/admin/historial/entradas/detalle/eliminar', { id: id })
-                        .then((response) => {
+                    axios.post(urlAdmin + '/admin/historial/entradas/detalle/eliminar', { id: m.id })
+                        .then(function (response) {
                             closeLoading();
+                            if (response.data.success !== 1) { avisoNoEliminado(response.data); return; }
 
-                            switch (response.data.success) {
-                                case 1:
-                                    if (response.data.entrada_borrada) {
-                                        toastr.success('Material eliminado. La entrada fue eliminada por no tener más materiales.');
-                                        $('#modalDetalle').modal('hide');
-                                        recargar();
-                                    } else {
-                                        toastr.success('Material eliminado correctamente');
-                                        const entradaId = $('#detalle-id-editar').data('entrada-id');
-                                        const proyecto  = $('#detalle-proyecto').text();
-                                        const fecha     = $('#detalle-fecha').text();
-                                        const cerrado   = $('#detalle-badge-cerrado').is(':visible') ? 1 : 0;
-                                        verDetalle(entradaId, proyecto, fecha, cerrado);
-                                        recargar();
-                                    }
-                                    break;
-
-                                case 2:
-                                    Swal.fire({
-                                        title: 'No se puede eliminar',
-                                        text:  response.data.msg || 'El proyecto está cerrado.',
-                                        icon:  'warning',
-                                        confirmButtonColor: '#d33',
-                                        confirmButtonText:  'Entendido'
-                                    });
-                                    break;
-
-                                case 3:
-                                    Swal.fire({
-                                        title: 'No se puede eliminar aquí',
-                                        text:  response.data.msg ||
-                                            'Este material proviene de una transferencia. Elimínelo desde el Historial de Transferencias.',
-                                        icon:  'info',
-                                        confirmButtonColor: '#2156af',
-                                        confirmButtonText:  'Entendido'
-                                    });
-                                    break;
-
-                                case 4:
-                                    Swal.fire({
-                                        title: 'No se puede eliminar',
-                                        text:  response.data.msg || 'Este material ya tiene salidas registradas.',
-                                        icon:  'warning',
-                                        confirmButtonColor: '#d33',
-                                        confirmButtonText:  'Entendido'
-                                    });
-                                    break;
-
-                                case 5:
-                                    Swal.fire({
-                                        title: 'No se puede eliminar',
-                                        text:  response.data.msg || 'Este material tiene reservas asociadas.',
-                                        icon:  'warning',
-                                        confirmButtonColor: '#d33',
-                                        confirmButtonText:  'Entendido'
-                                    });
-                                    break;
-
-                                case 6:
-                                    Swal.fire({
-                                        title: 'No se puede eliminar',
-                                        text:  response.data.msg || 'Este material está incluido en una transferencia.',
-                                        icon:  'warning',
-                                        confirmButtonColor: '#d33',
-                                        confirmButtonText:  'Entendido'
-                                    });
-                                    break;
-
-                                case 0:
-                                    toastr.error('El material no existe o ya fue eliminado');
-                                    break;
-
-                                case 99:
-                                    toastr.error(response.data.msg || 'Ocurrió un error al eliminar.');
-                                    break;
-
-                                default:
-                                    toastr.error('Error al eliminar');
+                            if (response.data.entrada_borrada) {
+                                toastr.success('Material eliminado. La entrada se eliminó por no tener más materiales.');
+                                $('#modalDetalle').modal('hide');
+                            } else {
+                                toastr.success('Material eliminado correctamente');
+                                cargarDetalle();
                             }
+                            recargar();
                         })
-                        .catch(() => { closeLoading(); toastr.error('Error al eliminar'); });
-                }
-            });
+                        .catch(function () { closeLoading(); toastr.error('Error al eliminar'); });
+                });
         }
-
     </script>
 @endsection

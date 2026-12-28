@@ -3,7 +3,11 @@
 @section('title', 'Cuenta')
 
 @section('content_header')
-    <h1>Cuenta</h1>
+    <h1>Cuentas</h1>
+    <ol class="breadcrumb bg-transparent p-0 mt-2 mb-0">
+        <li class="breadcrumb-item"><a href="{{ route('admin.rubro.index') }}">Rubros</a></li>
+        <li class="breadcrumb-item active">{{ $rubroActual->codigo }} — {{ $rubroActual->nombre }}</li>
+    </ol>
 @stop
 
 @section('plugins.Datatables', true)
@@ -17,47 +21,66 @@
     <link href="{{ asset('css/select2.min.css') }}" type="text/css" rel="stylesheet">
     <link href="{{ asset('css/select2-bootstrap-5-theme.min.css') }}" type="text/css" rel="stylesheet">
 
-    <li class="nav-item dropdown">
-        <a href="#" class="nav-link" data-toggle="dropdown">
-            <i class="fas fa-cogs"></i>
-            <span class="d-none d-md-inline">{{ Auth::guard('admin')->user()->nombre }}</span>
-        </a>
-        <div class="dropdown-menu dropdown-menu-right">
-            <a href="{{ route('admin.perfil') }}" class="dropdown-item">
-                <i class="fas fa-user mr-2"></i> Editar Perfil
-            </a>
-        </div>
-    </li>
-
-    <li class="nav-item">
-        <form action="{{ route('admin.logout') }}" method="POST" class="d-inline">
-            @csrf
-            <button type="submit" class="nav-link btn btn-link border-0 bg-transparent">
-                <i class="fas fa-sign-out-alt"></i>
-                <span class="d-none d-md-inline">Cerrar Sesión</span>
-            </button>
-        </form>
-    </li>
+    @include('backend.nombreusuario')
 @endsection
 
 @section('content')
+    <style>
+        .seccion-header {
+            background: linear-gradient(135deg, #1a3a6b 0%, #2156af 100%);
+            border-radius: 10px 10px 0 0;
+            padding: 12px 18px;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+        }
+        .seccion-header h3 {
+            color: #fff; font-size: 14px; font-weight: 700;
+            letter-spacing: .05em; text-transform: uppercase; margin: 0;
+        }
+        .card-info {
+            border: none; border-radius: 10px;
+            box-shadow: 0 2px 18px rgba(33,86,175,.13); margin-bottom: 20px;
+        }
+        .field-label {
+            font-size: 11px; font-weight: 700; color: #6b7a99;
+            text-transform: uppercase; letter-spacing: .06em;
+            margin-bottom: 5px; display: block;
+        }
+
+        .tabla-azul thead th {
+            background: #2f6bc9; color: #fff; font-size: 11px; font-weight: 700;
+            letter-spacing: .04em; text-transform: uppercase;
+            border-color: #2f6bc9; padding: 10px 12px; white-space: nowrap;
+        }
+        .tabla-azul tbody td { vertical-align: middle; font-size: 14px; padding: 9px 12px; }
+
+        .modal-azul { background: #2156af; }
+        .modal-azul .modal-title, .modal-azul .close { color: #fff; }
+
+        /* La columna Opciones mide lo que miden sus botones */
+        #tabla .columna-opciones { width: 1%; white-space: nowrap; }
+        #tabla .btn-nivel { min-width: 160px; text-align: left; }
+    </style>
+
     <div id="divcontenedor">
 
         <section class="content-header">
             <div class="row mb-2">
                 <div class="col-sm-6">
-                    <button type="button" onclick="modalAgregar()" class="btn btn-dark btn-sm">
-                        <i class="fas fa-plus-square"></i> Nueva Cuenta
-                    </button>
+                    <a href="{{ route('admin.rubro.index') }}" class="btn btn-secondary btn-sm">
+                        <i class="fas fa-arrow-left"></i> Volver a Rubros
+                    </a>
                 </div>
             </div>
         </section>
 
         <section class="content">
             <div class="container-fluid">
-                <div class="card card-blue">
-                    <div class="card-header">
-                        <h3 class="card-title">Listado de Cuentas</h3>
+                <div class="card card-info">
+                    <div class="seccion-header">
+                        <h3><i class="fas fa-list mr-2"></i>Cuentas del rubro {{ $rubroActual->codigo }} — {{ $rubroActual->nombre }}</h3>
+                        <button type="button" onclick="modalAgregar()" class="btn btn-light btn-sm">
+                            <i class="fas fa-plus mr-1"></i> Nueva Cuenta
+                        </button>
                     </div>
                     <div class="card-body">
                         <div class="row">
@@ -74,11 +97,11 @@
         <div class="modal fade" id="modalAgregar" tabindex="-1" role="dialog">
             <div class="modal-dialog modal-lg" role="document">
                 <div class="modal-content">
-                    <div class="modal-header bg-dark">
-                        <h4 class="modal-title text-white">
+                    <div class="modal-header modal-azul">
+                        <h4 class="modal-title">
                             <i class="fas fa-plus-square mr-2"></i>Nueva Cuenta
                         </h4>
-                        <button type="button" class="close text-white" data-dismiss="modal">
+                        <button type="button" class="close" data-dismiss="modal">
                             <span>&times;</span>
                         </button>
                     </div>
@@ -129,7 +152,7 @@
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">
                             <i class="fas fa-times mr-1"></i>Cerrar
                         </button>
-                        <button type="button" class="btn btn-primary" onclick="nuevo()">
+                        <button type="button" class="btn btn-success" onclick="nuevo()">
                             <i class="fas fa-save mr-1"></i>Guardar
                         </button>
                     </div>
@@ -141,11 +164,11 @@
         <div class="modal fade" id="modalEditar" tabindex="-1" role="dialog">
             <div class="modal-dialog modal-lg" role="document">
                 <div class="modal-content">
-                    <div class="modal-header bg-warning">
-                        <h4 class="modal-title text-white">
+                    <div class="modal-header modal-azul">
+                        <h4 class="modal-title">
                             <i class="fas fa-edit mr-2"></i>Editar Cuenta
                         </h4>
-                        <button type="button" class="close text-white" data-dismiss="modal">
+                        <button type="button" class="close" data-dismiss="modal">
                             <span>&times;</span>
                         </button>
                     </div>
@@ -209,7 +232,7 @@
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">
                             <i class="fas fa-times mr-1"></i>Cerrar
                         </button>
-                        <button type="button" id="btn-guardar-editar" class="btn btn-warning" onclick="editar()">
+                        <button type="button" id="btn-guardar-editar" class="btn btn-success" onclick="editar()">
                             <i class="fas fa-save mr-1"></i>Guardar cambios
                         </button>
                     </div>
@@ -247,7 +270,7 @@
             });
 
             // ── DataTable ─────────────────────────────────────────────
-            const ruta = "{{ url('/admin/cuenta/tabla/index') }}";
+            const ruta = "{{ url('/admin/cuenta/tabla/index') . '?rubro=' . $rubroActual->id }}";
 
             function initDataTable() {
                 if ($.fn.DataTable.isDataTable('#tabla')) {
@@ -258,6 +281,7 @@
                     lengthChange: true,
                     searching: true,
                     ordering: true,
+                    columnDefs: [{ targets: -1, orderable: false, searchable: false }],
                     info: true,
                     autoWidth: false,
                     responsive: true,
@@ -299,7 +323,7 @@
         // ── Abrir modal agregar ────────────────────────────────────────
         function modalAgregar() {
             document.getElementById('formulario-nuevo').reset();
-            $('#id_rubro-nuevo').val(null).trigger('change');
+            $('#id_rubro-nuevo').val('{{ $rubroActual->id }}').trigger('change');
             $('#modalAgregar').modal('show');
         }
 
@@ -367,6 +391,42 @@
                     }
                 })
                 .catch(() => { closeLoading(); toastr.error('Información no encontrada'); });
+        }
+
+        function borrar(id){
+            Swal.fire({
+                title: '¿Borrar cuenta?',
+                text: 'Esta acción no se puede deshacer.',
+                type: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, borrar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if(!result.value){ return; }
+
+                openLoading();
+                axios.post(urlAdmin+'/admin/cuenta/borrar', { id: id })
+                    .then((response) => {
+                        closeLoading();
+                        if(response.data.success === 1){
+                            toastr.success('Borrado correctamente');
+                            recargar();
+                        }
+                        else if(response.data.success === 3){
+                            toastr.warning(response.data.msg);
+                            recargar();
+                        }
+                        else {
+                            toastr.error(response.data.msg || 'Error al borrar');
+                        }
+                    })
+                    .catch(() => {
+                        closeLoading();
+                        toastr.error('Error al borrar');
+                    });
+            });
         }
 
         // ── Guardar edición ────────────────────────────────────────────

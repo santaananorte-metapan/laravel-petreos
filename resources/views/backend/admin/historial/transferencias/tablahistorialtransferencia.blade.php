@@ -1,118 +1,86 @@
-<section class="content">
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-body">
-                        <table id="tabla" class="table table-bordered table-striped">
-                            <thead>
-                            <tr>
-                                <th style="width: 5%">ID</th>
-                                <th style="width: 16%">Origen</th>
-                                <th style="width: 16%">Destino</th>
-                                <th style="width: 10%">Tipo</th>
-                                <th style="width: 9%">Fecha</th>
-                                <th style="width: 15%">Descripción</th>
-                                <th style="width: 29%">Opciones</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            @foreach($arrayTransferencias as $dato)
-                                <tr>
-                                    <td>{{ $dato->id }}</td>
-                                    <td>{{ $dato->nombre_origen }}</td>
-                                    <td>{{ $dato->nombre_destino }}</td>
-                                    <td class="text-center">
-                                        @if($dato->tipo_salida === 'general')
-                                            <span class="badge badge-warning">
-                                            <i class="fas fa-warehouse"></i> Salida General
-                                        </span>
-
-                                        @elseif($dato->tipo_salida === 'proyecto')
-                                            <span class="badge badge-success">
-                                            <i class="fas fa-exchange-alt"></i> Proyecto
-                                        </span>
-
-                                        @elseif($dato->tipo_salida === 'snapshot')
-                                            <span class="badge badge-warning">
-                                            <i class="fas fa-exchange-alt"></i> Proyecto Finalizado
-                                        </span>
-
-                                            <small class="text-muted d-block mt-1">
-                                                Materiales sobrantes capturados al momento de cerrar el proyecto.
-                                            </small>
-                                        @endif
-
-                                        @if($dato->es_reserva)
-                                            <br>
-                                            <span class="badge badge-info mt-1">
-                                                <i class="fas fa-bookmark"></i> Por Reserva
-                                            </span>
-                                        @endif
-                                    </td>
-                                    <td>{{ $dato->fecha_fmt }}</td>
-                                    <td>{{ $dato->descripcion ?? '' }}</td>
-                                    <td class="text-center">
-
-                                        <button type="button"
-                                                class="btn btn-info btn-xs"
-                                                style="margin: 3px"
-                                                onclick="verDetalle(
-                {{ $dato->id }},
-                '{{ addslashes($dato->nombre_origen) }}',
-                '{{ $dato->fecha_fmt }}',
-                '',
-                '{{ addslashes($dato->descripcion ?? '') }}'
-            )">
-                                            <i class="fas fa-list"></i> Detalle
-                                        </button>
-
-                                        {{-- Botón PDF — solo para transferencias normales (las de reserva no tienen datos del acta) --}}
-                                        @if(! $dato->es_reserva)
-                                            @if($dato->tipo_salida !== 'snapshot')
-                                            <a href="{{ url('admin/historial/transferencias/acta/pdf/' . $dato->id) }}"
-                                               target="_blank"
-                                               class="btn btn-secondary btn-xs"
-                                               style="margin: 3px">
-                                                <i class="fas fa-file-pdf"></i> PDF
-                                            </a>
-                                            @endif
-                                        @endif
-
-                                        @if($dato->tipo_salida !== 'snapshot')
-                                            @if($dato->se_puede_borrar)
-                                                <button type="button"
-                                                        class="btn btn-danger btn-xs"
-                                                        style="margin: 3px"
-                                                        onclick="eliminar({{ $dato->id }})">
-                                                    <i class="fas fa-trash"></i> Borrar
-                                                </button>
-                                            @else
-                                                <span data-toggle="tooltip"
-                                                      title="No se puede eliminar: el material ya fue usado o reservado en el proyecto destino."
-                                                      style="display:inline-block; margin: 3px">
-                                                    <button type="button"
-                                                            class="btn btn-secondary btn-xs"
-                                                            style="pointer-events:none; opacity:.65"
-                                                            disabled>
-                                                        <i class="fas fa-trash"></i> Borrar
-                                                    </button>
-                                                </span>
-                                            @endif
-                                        @endif
-
-                                    </td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
+@if($arrayTransferencias->isEmpty())
+    <div class="text-center text-muted py-5">
+        <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
+        No se encontraron transferencias con los filtros seleccionados.
     </div>
-</section>
-
-<script>
-    $('[data-toggle="tooltip"]').tooltip();
-</script>
+@else
+    <div class="table-responsive">
+        <table id="tabla" class="table table-bordered tabla-azul" style="width: 100%">
+            <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>Origen</th>
+                <th>Destino</th>
+                <th class="text-center">
+                    Tipo
+                    {{-- stopPropagation: que el clic no ordene la columna --}}
+                    <button type="button" class="btn btn-link p-0 text-white align-baseline" style="font-size: 12px; line-height: 1" title="¿Qué significa cada tipo?" aria-label="¿Qué significa cada tipo?"
+                            onclick="event.stopPropagation(); $('#modalAyudaTipo').modal('show');" onkeypress="event.stopPropagation()">
+                        <i class="fas fa-question-circle"></i>
+                    </button>
+                </th>
+                <th>Descripción</th>
+                <th class="text-right">Materiales</th>
+                <th class="text-right">Total</th>
+                <th class="text-center">Opciones</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach($arrayTransferencias as $dato)
+                @php
+                    $cierre  = $dato->tipo_salida === 'snapshot';
+                    $destino = $cierre ? '—' : $dato->nombre_destino;
+                @endphp
+                <tr>
+                    <td class="text-nowrap" data-order="{{ $dato->fecha }}">{{ $dato->fecha_fmt }}</td>
+                    <td class="celda-proyecto">{{ $dato->nombre_origen }}</td>
+                    <td class="celda-proyecto">{{ $destino }}</td>
+                    <td class="text-center">
+                        @if($cierre)
+                            <span class="badge badge-secondary" title="Materiales sobrantes al momento de cerrar el proyecto">Cierre de proyecto</span>
+                        @elseif($dato->tipo_salida === 'general')
+                            <span class="badge badge-warning">{{ $dato->es_reserva ? 'Reserva a salida general' : 'Salida general' }}</span>
+                        @elseif($dato->es_reserva)
+                            <span class="badge badge-info">Reserva a proyecto</span>
+                        @else
+                            <span class="badge badge-success">Transferencia directa</span>
+                        @endif
+                    </td>
+                    <td class="celda-descripcion">{{ $dato->descripcion }}</td>
+                    <td class="text-right">{{ $dato->total_materiales }}</td>
+                    <td class="text-right text-nowrap" data-order="{{ $dato->total_dinero }}">${{ number_format($dato->total_dinero, 2) }}</td>
+                    <td class="text-center text-nowrap">
+                        <button type="button" class="btn btn-info btn-xs" onclick="verDetalle(this)"
+                                data-id="{{ $dato->id }}"
+                                data-origen="{{ $dato->nombre_origen }}"
+                                data-destino="{{ $cierre ? '' : $destino }}"
+                                data-fecha="{{ $dato->fecha_fmt }}"
+                                data-descripcion="{{ $dato->descripcion }}">
+                            <i class="fas fa-list"></i> Detalle
+                        </button>
+                        {{-- Los despachos de reserva antiguos no guardaron los datos del acta --}}
+                        @if($dato->tieneActa())
+                            <a href="{{ url('/admin/historial/transferencias/acta/pdf/' . $dato->id) }}" target="_blank" class="btn btn-secondary btn-xs">
+                                <i class="fas fa-file-pdf"></i> PDF
+                            </a>
+                        @endif
+                        @if(!$cierre)
+                            @if($dato->motivo_bloqueo)
+                                <span title="No se puede borrar: {{ $dato->motivo_bloqueo }}">
+                                    <button type="button" class="btn btn-secondary btn-xs" style="pointer-events: none" disabled>
+                                        <i class="fas fa-trash"></i> Borrar
+                                    </button>
+                                </span>
+                            @else
+                                <button type="button" class="btn btn-danger btn-xs" onclick="eliminar({{ $dato->id }}, {{ $dato->es_reserva ? 1 : 0 }})">
+                                    <i class="fas fa-trash"></i> Borrar
+                                </button>
+                            @endif
+                        @endif
+                    </td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </div>
+@endif

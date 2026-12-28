@@ -8,6 +8,7 @@ use App\Models\HistorialEntradas;
 use App\Models\HistorialSalidas;
 use App\Models\HistorialTransferido;
 use App\Models\TipoProyecto;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -29,7 +30,15 @@ class TipoProyectoController extends Controller
             $lista = TipoProyecto::where('transferido', 0)->orderBy('nombre', 'ASC')->get();
         }
 
-        return view('backend.admin.tipoproyecto.tablatipoproyecto', compact('lista'));
+        // proyectos sin nada registrado: muestran el botón Borrar
+        $borrables = TipoProyecto::sinRegistros()->pluck('id')->flip();
+
+        // totales para los botones del filtro
+        $cerrados = TipoProyecto::where('transferido', 1)->count();
+        $todos = TipoProyecto::count();
+        $conteo = ['vigente' => $todos - $cerrados, 'cerrado' => $cerrados, 'todos' => $todos];
+
+        return view('backend.admin.tipoproyecto.tablatipoproyecto', compact('lista', 'conteo', 'borrables'));
     }
 
     public function nuevoProyecto(Request $request){
@@ -53,25 +62,54 @@ class TipoProyectoController extends Controller
         }
     }
 
-    public function informacionProyecto(Request $request){
+    /** 1: borrado, 2: no existe, 3: tiene registros */
+    public function borrarProyecto(Request $request)
+    {
+        $proyecto = TipoProyecto::find($request->input('id'));
+
+        if (!$proyecto) {
+            return ['success' => 2];
+        }
+
+        try {
+            // La condición va en el mismo DELETE, y las llaves foráneas cubren un registro simultáneo
+            $borrados = TipoProyecto::whereKey($proyecto->id)->sinRegistros()->delete();
+        } catch (QueryException $e) {
+            if ($e->getCode() !== '23000') {
+                throw $e;
+            }
+            $borrados = 0;
+        }
+
+        return ['success' => $borrados ? 1 : 3];
+    }
+
+    public function informacionProyecto(Request $request)
+    {
         $regla = array(
-            'id' => 'required',
+            'id' => 'required'
         );
 
         $validar = Validator::make($request->all(), $regla);
 
-        if ($validar->fails()){ return ['success' => 0];}
+        if ($validar->fails()) {
+            return ['success' => 0];
+        }
 
-        if($lista = TipoProyecto::where('id', $request->id)->first()){
+        $proyecto = TipoProyecto::where('id', $request->id)->first();
 
-            return ['success' => 1, 'info' => $lista];
-        }else{
+        if (!$proyecto) {
             return ['success' => 2];
         }
+
+        return [
+            'success' => 1,
+            'info'    => $proyecto,
+        ];
     }
 
-    public function editarProyecto(Request $request){
-
+    public function editarProyecto(Request $request)
+    {
         $regla = array(
             'id' => 'required',
             'nombre' => 'required'
@@ -79,18 +117,21 @@ class TipoProyectoController extends Controller
 
         $validar = Validator::make($request->all(), $regla);
 
-        if ($validar->fails()){ return ['success' => 0];}
+        if ($validar->fails()) {
+            return ['success' => 0];
+        }
 
-        if(TipoProyecto::where('id', $request->id)->first()){
+        $proyecto = TipoProyecto::where('id', $request->id)->first();
 
-            TipoProyecto::where('id', $request->id)->update([
-                'nombre' => $request->nombre
-            ]);
-
-            return ['success' => 1];
-        }else{
+        if (!$proyecto) {
             return ['success' => 2];
         }
+
+        $proyecto->update([
+            'nombre' => $request->nombre
+        ]);
+
+        return ['success' => 1];
     }
 
 

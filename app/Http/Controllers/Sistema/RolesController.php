@@ -14,15 +14,19 @@ class RolesController extends Controller
     }
 
     public function tablaRoles(){
-        $roles = Role::all()->pluck('name', 'id');
+        // Con la cantidad de permisos y de usuarios de cada rol
+        $roles = Role::withCount(['permissions', 'users'])->orderBy('id')->get();
         return view('backend.admin.rolesypermisos.tabla.tablaroles', compact('roles'));
     }
 
     public function vistaPermisos($id){
-        // obtener todos los permisos que existen
-        $permisos = Permission::all()->sortBy('name')->pluck('name', 'id');
+        // rol que se está editando (404 si no existe)
+        $rol = Role::where('id', $id)->firstOrFail();
 
-        return view('backend.admin.rolesypermisos.rolespermisos', compact('id', 'permisos'));
+        // todos los permisos que existen, para el selector de "Agregar permiso"
+        $permisos = Permission::orderBy('name')->get(['id', 'name', 'description']);
+
+        return view('backend.admin.rolesypermisos.rolespermisos', compact('id', 'rol', 'permisos'));
     }
 
     public function tablaRolesPermisos($id)
@@ -34,7 +38,7 @@ class RolesController extends Controller
             abort(404, 'Rol no encontrado');
         }
 
-        $permisos = $role->permissions()->pluck('name', 'id');
+        $permisos = $role->permissions()->orderBy('id')->get(['id', 'name', 'description']);
 
         return view('backend.admin.rolesypermisos.tabla.tablarolespermisos', compact('permisos'));
     }
@@ -65,7 +69,8 @@ class RolesController extends Controller
 
     public function tablaTodosPermisos(){
 
-        $permisos = Permission::all();
+        // Con la cantidad de roles que tienen cada permiso
+        $permisos = Permission::withCount('roles')->orderBy('id')->get();
         return view('backend.admin.rolesypermisos.tabla.tablalistapermisos', compact('permisos'));
     }
 

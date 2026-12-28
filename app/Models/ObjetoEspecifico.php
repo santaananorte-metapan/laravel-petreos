@@ -22,4 +22,5 @@ class ObjetoEspecifico extends Model
     {
         return $this->hasMany(Materiales::class, 'id_objespecifico');
     }
+
 }

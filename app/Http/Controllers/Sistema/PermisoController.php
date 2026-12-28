@@ -19,7 +19,12 @@ class PermisoController extends Controller
     }
 
     public function tablaUsuarios(){
-        $usuarios = Usuario::orderBy('id', 'ASC')->get();
+        $idActual = auth()->id();
+
+        $usuarios = Usuario::with('roles')->orderBy('id', 'ASC')->get()
+            ->each(function ($u) use ($idActual) {
+                $u->esActual = $u->id === $idActual;
+            });
 
         return view('backend.admin.rolesypermisos.tabla.tablapermisos', compact('usuarios'));
     }
@@ -30,9 +35,19 @@ class PermisoController extends Controller
             return ['success' => 1];
         }
 
+        // Correo opcional (sirve para recuperar la contraseña), único entre usuarios
+        $email = $this->correo($request);
+        if ($email === false) {
+            return ['success' => 0];
+        }
+        if ($email !== null && Usuario::where('email', $email)->exists()) {
+            return ['success' => 5];
+        }
+
         $u = new Usuario();
         $u->nombre = $request->nombre;
         $u->usuario = $request->usuario;
+        $u->email = $email;
         $u->password = bcrypt($request->password);
 
         if ($u->save()) {
@@ -61,6 +76,24 @@ class PermisoController extends Controller
         }
     }
 
+    /** Elimina la cuenta de un usuario; nadie puede eliminar la suya. */
+    public function borrarUsuario(Request $request){
+        $usuario = Usuario::find($request->id);
+
+        if (!$usuario) {
+            return ['success' => 0];
+        }
+        if ($usuario->id === auth()->id()) {
+            return ['success' => 3];
+        }
+
+        $usuario->syncRoles([]);
+        $usuario->syncPermissions([]);
+        $usuario->delete();
+
+        return ['success' => 1];
+    }
+
     public function editarUsuario(Request $request){
 
         if(Usuario::where('id', $request->id)->first()){
@@ -70,9 +103,19 @@ class PermisoController extends Controller
                 return ['success' => 1];
             }
 
+            // Correo opcional (sirve para recuperar la contraseña), único entre usuarios
+            $email = $this->correo($request);
+            if ($email === false) {
+                return ['success' => 0];
+            }
+            if ($email !== null && Usuario::where('email', $email)->where('id', '!=', $request->id)->exists()) {
+                return ['success' => 5];
+            }
+
             $usuario = Usuario::find($request->id);
             $usuario->nombre = $request->nombre;
             $usuario->usuario = $request->usuario;
+            $usuario->email = $email;
 
             if($request->password != null){
                 $usuario->password = bcrypt($request->password);
@@ -131,5 +174,16 @@ class PermisoController extends Controller
         $permission = Permission::findById($request->idpermiso)->delete();
 
         return ['success' => 1];
+    }
+
+    /** Correo normalizado: null si viene vacío, false si no es válido. */
+    private function correo(Request $request): string|null|false
+    {
+        $email = mb_strtolower(trim((string) $request->input('email')));
+        if ($email === '') {
+            return null;
+        }
+
+        return filter_var($email, FILTER_VALIDATE_EMAIL) && mb_strlen($email) <= 150 ? $email : false;
     }
 }

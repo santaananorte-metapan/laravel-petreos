@@ -1,6 +1,6 @@
 @extends('adminlte::page')
 
-@section('title', 'Agregar Extras — Salida #{{ $salida->id }}')
+@section('title', 'Agregar Extras — Salida #' . $salida->id)
 
 @section('content_header')
     <h1>Agregar Extras a Salida</h1>
@@ -14,26 +14,7 @@
     <link href="{{ asset('css/select2.min.css') }}" type="text/css" rel="stylesheet">
     <link href="{{ asset('css/select2-bootstrap-5-theme.min.css') }}" type="text/css" rel="stylesheet">
 
-    <li class="nav-item dropdown">
-        <a href="#" class="nav-link" data-toggle="dropdown">
-            <i class="fas fa-cogs"></i>
-            <span class="d-none d-md-inline">{{ Auth::guard('admin')->user()->nombre }}</span>
-        </a>
-        <div class="dropdown-menu dropdown-menu-right">
-            <a href="{{ route('admin.perfil') }}" class="dropdown-item">
-                <i class="fas fa-user mr-2"></i> Editar Perfil
-            </a>
-        </div>
-    </li>
-    <li class="nav-item">
-        <form action="{{ route('admin.logout') }}" method="POST" class="d-inline">
-            @csrf
-            <button type="submit" class="nav-link btn btn-link border-0 bg-transparent">
-                <i class="fas fa-sign-out-alt"></i>
-                <span class="d-none d-md-inline">Cerrar Sesión</span>
-            </button>
-        </form>
-    </li>
+    @include('backend.nombreusuario')
 @endsection
 
 @section('content')
@@ -241,6 +222,10 @@
             $(document).click(function () { $(".droplista").hide(); });
         });
 
+        function escapar(texto) {
+            return $('<div>').text(texto).html().replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
         function abrirModal() {
             document.getElementById('tablaRepuesto').innerHTML = '';
             document.getElementById('formulario-repuesto').reset();
@@ -349,7 +334,7 @@
                         "<td><p id='fila" + nFilas + "' class='form-control' style='max-width:55px'>" + nFilas + "</p></td>" +
                         "<td>" +
                         "<input name='idmaterialArray[]' type='hidden' data-idmaterialArray='" + arrayIdEntradaDetalle[z] + "'>" +
-                        "<input disabled value='" + nombreTexto + "' class='form-control form-control-sm' type='text'>" +
+                        "<input disabled value='" + escapar(nombreTexto) + "' class='form-control form-control-sm' type='text'>" +
                         "</td>" +
                         "<td><input name='salidaArray[]' disabled data-cantidadSalida='" + fc + "' value='" + fc + "' class='form-control form-control-sm' type='text'></td>" +
                         "<td><button type='button' class='btn btn-danger btn-sm btn-block' onclick='borrarFila(this)'>Borrar</button></td>" +
@@ -371,7 +356,7 @@
             Swal.fire({
                 title: '¿Guardar materiales extras?',
                 text: 'Se agregarán a la salida #' + ID_SALIDA,
-                type: 'question',
+                icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#28a745',
                 cancelButtonColor: '#d33',
@@ -405,7 +390,7 @@
                     if (response.data.success === 10) {
                         Swal.fire({
                             title: 'Extras guardados',
-                            type: 'success',
+                            icon: 'success',
                             allowOutsideClick: false,
                             confirmButtonColor: '#28a745',
                             confirmButtonText: 'Aceptar'
@@ -413,7 +398,7 @@
                     } else if (response.data.success === 2) {
                         toastr.error('Fila #' + response.data.fila + ': Supera unidades disponibles');
                     } else {
-                        toastr.error('Error al guardar');
+                        toastr.error(response.data.mensaje || 'Error al guardar');
                     }
                 })
                 .catch(() => { closeLoading(); toastr.error('Error al guardar'); });

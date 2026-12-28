@@ -36,6 +36,13 @@ class Transferencia extends Model
         return $this->belongsTo(Salidas::class, 'id_salida');
     }
 
+    // Los despachos de reservas anteriores a este dato no guardaron el acta
+    public function tieneActa(): bool
+    {
+        return $this->tipo_salida !== 'snapshot'
+            && ($this->origen_registro !== 'reserva' || $this->salida?->acta_id_departamento !== null);
+    }
+
     // Entrada generada en el retiro (solo en transferencia a proyecto)
     public function entrada()
     {

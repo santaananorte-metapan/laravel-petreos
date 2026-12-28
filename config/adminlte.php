@@ -64,11 +64,11 @@ return [
     */
 
     'logo' => '<b>Petreos</b>',
-    'logo_img' => 'images/logosistema.png',
-    'logo_img_class' => 'brand-image img-circle elevation-3',
+    'logo_img' => 'images/escudo-blanco.png',
+    'logo_img_class' => 'brand-image',
     'logo_img_xl' => null,
     'logo_img_xl_class' => 'brand-image-xs',
-    'logo_img_alt' => 'Admin Logo',
+    'logo_img_alt' => 'Santa Ana Norte',
 
     /*
     |--------------------------------------------------------------------------
@@ -86,7 +86,7 @@ return [
     'auth_logo' => [
         'enabled' => false,
         'img' => [
-            'path' => 'images/logosistema.png',
+            'path' => 'images/escudo-blanco.png',
             'alt' => 'Auth Logo',
             'class' => '',
             'width' => 50,
@@ -113,8 +113,8 @@ return [
         'enabled' => true,
         'mode' => 'fullscreen',
         'img' => [
-            'path' => 'images/logosistema.png',
-            'alt' => 'Expediente',
+            'path' => 'images/escudo-azul.png',
+            'alt' => 'Santa Ana Norte',
             'effect' => 'animation__shake',
             'width' => 60,
             'height' => 60,
@@ -133,7 +133,7 @@ return [
     |
     */
 
-    'usermenu_enabled' => true,
+    'usermenu_enabled' => false,
     'usermenu_header' => false,
     'usermenu_header_class' => 'bg-primary',
     'usermenu_image' => false,
@@ -197,7 +197,7 @@ return [
     'classes_content_header' => '',
     'classes_content' => '',
     'classes_sidebar' => 'sidebar-dark-primary elevation-4',
-    'classes_sidebar_nav' => '',
+    'classes_sidebar_nav' => 'nav-child-indent',
     'classes_topnav' => 'navbar-white navbar-light',
     'classes_topnav_nav' => 'navbar-expand',
     'classes_topnav_container' => 'container-fluid',
@@ -388,6 +388,11 @@ return [
                     'icon' => 'far fa-circle',
                     'route' => 'admin.salida.registro.index',
                 ],
+                [
+                    'text' => 'Reingreso',
+                    'icon' => 'far fa-circle',
+                    'route' => 'admin.reingreso.index',
+                ],
             ],
         ],
 
@@ -413,6 +418,11 @@ return [
                     'icon' => 'far fa-circle',
                     'route' => 'admin.historial.transferencias.index',
                 ],
+                [
+                    'text' => 'Reingresos',
+                    'icon' => 'far fa-circle',
+                    'route' => 'admin.historial.reingreso.index',
+                ],
             ],
         ],
 
@@ -425,16 +435,8 @@ return [
                     'text' => 'Rubros',
                     'icon' => 'far fa-circle',
                     'route' => 'admin.rubro.index',
-                ],
-                [
-                    'text' => 'Cuentas',
-                    'icon' => 'far fa-circle',
-                    'route' => 'admin.cuenta.index',
-                ],
-                [
-                    'text' => 'Objeto Específico',
-                    'icon' => 'far fa-circle',
-                    'route' => 'admin.objetoespecifico.index',
+                    // Cuentas y objetos específicos se abren desde aquí
+                    'active' => ['admin/rubro/*', 'admin/cuenta/*', 'admin/objetoespecifico/*'],
                 ],
                 [
                     'text' => 'Unidades',
@@ -474,19 +476,30 @@ return [
                     'route' => 'reporte.proyecto.porperiodos.index',
                 ],
 
+                [
+                    'text' => 'Firmas',
+                    'icon' => 'far fa-circle',
+                    'route' => 'reporte.firmas.index',
+                ],
+
 
 
             ],
         ],
 
-
-
-
-
-
-
-
-
+        // Cuenta del usuario
+        ['header' => 'MI CUENTA'],
+        [
+            'text'  => 'Editar Perfil',
+            'icon'  => 'fas fa-user',
+            'route' => 'admin.perfil',
+        ],
+        [
+            'text'  => 'Cerrar Sesión',
+            'icon'  => 'fas fa-sign-out-alt',
+            'url'   => '#',
+            'id'    => 'menu-cerrar-sesion',
+        ],
     ],
 
     /*

@@ -46,4 +46,14 @@ class Usuario extends Authenticatable
         'email_verified_at' => 'datetime',
     ];*/
 
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    /** Envía el correo propio para recuperar la contraseña. */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\RestablecerClave($token));
+    }
 }

@@ -3,7 +3,10 @@
 @section('title', 'Cierre de Proyectos')
 
 @section('content_header')
-    <h1>Cierre de Proyectos</h1>
+    <div class="encabezado-admin">
+        <h1 class="m-0">Cierre de proyectos</h1>
+        <p class="text-muted mb-0">Cierre los proyectos terminados o reabra los que aún no tienen materiales retirados.</p>
+    </div>
 @stop
 
 @section('plugins.Datatables', true)
@@ -14,344 +17,319 @@
 
 @section('content_top_nav_right')
     <link href="{{ asset('css/toastr.min.css') }}" type="text/css" rel="stylesheet" />
-    <link href="{{ asset('css/select2.min.css') }}" type="text/css" rel="stylesheet">
-    <link href="{{ asset('css/select2-bootstrap-5-theme.min.css') }}" type="text/css" rel="stylesheet">
 
-    <li class="nav-item dropdown">
-        <a href="#" class="nav-link" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
-            <i class="fas fa-cogs"></i>
-            <span class="d-none d-md-inline">{{ Auth::guard('admin')->user()->nombre }}</span>
-        </a>
-        <div class="dropdown-menu dropdown-menu-right">
-            <a href="{{ route('admin.perfil') }}" class="dropdown-item">
-                <i class="fas fa-user mr-2"></i> Editar Perfil
-            </a>
-        </div>
-    </li>
-
-    <li class="nav-item">
-        <form action="{{ route('admin.logout') }}" method="POST" class="d-inline">
-            @csrf
-            <button type="submit" class="nav-link btn btn-link border-0 bg-transparent">
-                <i class="fas fa-sign-out-alt"></i>
-                <span class="d-none d-md-inline">Cerrar Sesión</span>
-            </button>
-        </form>
-    </li>
+    @include('backend.nombreusuario')
 @endsection
 
+@section('css')
+    <link href="{{ asset('css/tablas-admin.css') }}?v={{ filemtime(public_path('css/tablas-admin.css')) }}" rel="stylesheet">
+@stop
+
 @section('content')
-    <style>
-        table { table-layout: fixed; }
-    </style>
-
     <div id="divcontenedor">
-
-        {{-- ══ CERRAR PROYECTO ══ --}}
         <section class="content">
             <div class="container-fluid">
-                <div class="row">
-                    <div class="col-md-10">
-                        <div class="card card-primary">
-                            <div class="card-header">
-                                <h3 class="card-title">
-                                    <i class="fas fa-lock mr-1"></i> Cerrar Proyecto
-                                </h3>
-                            </div>
-                            <div class="card-body">
+                <div class="card tarjeta-admin">
+                    <div class="card-header d-flex flex-wrap align-items-center justify-content-between">
+                        <h3 class="card-title mb-0" id="titulo-tabla">Proyectos por cerrar</h3>
 
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <label>Fecha de Cierre: <span class="text-danger">*</span></label>
-                                        <input style="width: 25%; margin-left: 25px;"
-                                               type="date" class="form-control" id="fecha">
-                                    </div>
-                                </div>
-
-                                <div class="form-group mt-3">
-                                    <label>Seleccionar Proyecto: <span class="text-danger">*</span></label>
-                                    <select id="select-tipoproyecto" class="form-control">
-                                        @foreach($tipoproyecto as $item)
-                                            <option value="{{ $item->id }}">{{ $item->nombre }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-
-                                <div class="form-group mt-3">
-                                    <label>Descripción:</label>
-                                    <input type="text" class="form-control"
-                                           autocomplete="off" maxlength="800" id="descripcion">
-                                </div>
-
-                                {{-- SI LO PIDEN LO VOY HABILITAR 23/05/2026 --}}
-                                <div class="form-group mt-3" style="display:none;">
-                                    <label>Documento Acta de Cierre (opcional)</label>
-                                    <input type="file" id="documento" class="form-control"
-                                           accept="image/jpeg, image/jpg, image/png, .pdf"/>
-                                </div>
-
-                                <div class="form-group text-right mt-3">
-                                    <button type="button" onclick="guardarTransferencia()"
-                                            class="btn btn-primary btn-sm">
-                                        <i class="fas fa-lock mr-1"></i> Guardar Cierre
-                                    </button>
-                                </div>
-
-                            </div>
+                        <div class="filtro-estado" role="group" aria-label="Elegir lista">
+                            <button type="button" class="activo" data-lista="abiertos" onclick="cambiarLista('abiertos')">
+                                <i class="fas fa-folder-open mr-1"></i> Por cerrar <span class="total">{{ $tipoproyecto->count() }}</span>
+                            </button>
+                            <button type="button" data-lista="cerrados" onclick="cambiarLista('cerrados')">
+                                <i class="fas fa-lock mr-1"></i> Cerrados <span class="total">{{ $proyectosCerrados->count() }}</span>
+                            </button>
                         </div>
+                    </div>
+                    <div class="card-body">
+
+                        {{-- Vigentes: se pueden cerrar --}}
+                        <div id="lista-abiertos">
+                            <table class="table table-bordered table-striped tabla-admin tabla-proyectos mb-0" id="tabla-abiertos">
+                                <thead>
+                                <tr>
+                                    <th style="width: 75px">ID</th>
+                                    <th>Proyecto</th>
+                                    <th style="width: 135px">Opciones</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                @foreach($tipoproyecto as $item)
+                                    <tr>
+                                        <td>{{ $item->id }}</td>
+                                        <td data-order="{{ $item->nombre }}">
+                                            <div class="celda-icono">
+                                                <span class="icono-circulo"><i class="fas fa-folder-open"></i></span>
+                                                <span class="celda-proyecto">{{ $item->nombre }}</span>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <button type="button" class="btn btn-primary btn-tabla" onclick="modalCerrar({{ $item->id }}, this)">
+                                                <i class="fas fa-lock mr-1"></i> Cerrar proyecto
+                                            </button>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {{-- Cerrados: se pueden reabrir si no tienen materiales retirados --}}
+                        <div id="lista-cerrados" style="display: none">
+                            <table class="table table-bordered table-striped tabla-admin tabla-proyectos mb-0" id="tabla-cerrados">
+                                <thead>
+                                <tr>
+                                    <th style="width: 75px">ID</th>
+                                    <th>Proyecto</th>
+                                    <th style="width: 135px">Fecha de cierre</th>
+                                    <th style="width: 165px">Opciones</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                @foreach($proyectosCerrados as $p)
+                                    <tr>
+                                        <td>{{ $p->id }}</td>
+                                        <td data-order="{{ $p->nombre }}">
+                                            <div class="celda-icono">
+                                                <span class="icono-circulo gris"><i class="fas fa-folder"></i></span>
+                                                <span class="celda-proyecto">{{ $p->nombre }}</span>
+                                            </div>
+                                        </td>
+                                        <td data-order="{{ $p->fecha_cierre }}">{{ $p->fecha_cierre ? date('d/m/Y', strtotime($p->fecha_cierre)) : '—' }}</td>
+                                        <td data-order="{{ $p->puede_reabrir ? 0 : 1 }}">
+                                            @if($p->puede_reabrir)
+                                                <button type="button" class="btn btn-warning btn-tabla" onclick="reabrirProyecto({{ $p->id }}, this)">
+                                                    <i class="fas fa-lock-open mr-1"></i> Reabrir
+                                                </button>
+                                            @else
+                                                <small class="text-muted" title="No se puede reabrir: ya se retiraron materiales de este proyecto">
+                                                    <i class="fas fa-lock mr-1"></i>Materiales ya retirados
+                                                </small>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
                     </div>
                 </div>
             </div>
         </section>
 
-        {{-- ══ REABRIR PROYECTO ══ --}}
-        <section class="content" style="margin-top:0;">
-            <div class="container-fluid">
-                <div class="row">
-                    <div class="col-md-10">
-                        <div class="card card-warning">
-                            <div class="card-header">
-                                <h3 class="card-title">
-                                    <i class="fas fa-lock-open mr-1"></i> Reabrir Proyecto Cerrado - QUE NO TENGAN TRANSFERENCIAS AUN.
-                                </h3>
+        {{-- Modal: datos del cierre --}}
+        <div class="modal fade" id="modalCerrar">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content">
+                    <form id="formulario-cerrar" onsubmit="event.preventDefault(); guardarTransferencia();" autocomplete="off" novalidate>
+                        <div class="modal-header">
+                            <h4 class="modal-title"><i class="fas fa-lock mr-2 text-primary"></i>Cerrar proyecto</h4>
+                            <button type="button" class="close" data-dismiss="modal" aria-label="Cancelar">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" id="id-proyecto">
+                            <p class="font-weight-bold mb-3" id="nombre-proyecto"></p>
+
+                            <div class="form-group">
+                                <label for="fecha">Fecha de cierre <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" id="fecha" style="max-width: 220px">
+                                <small class="form-text text-muted">No puede ser anterior a la última salida o reingreso del proyecto.</small>
                             </div>
-                            <div class="card-body">
 
-                                <div class="form-group">
-                                    <label class="font-weight-bold">
-                                        Seleccionar Proyecto Cerrado:
-                                    </label>
-                                    <select id="select-reabrir" class="form-control">
-                                        <option value="">— Seleccione —</option>
-                                        @foreach($proyectosCerrados as $p)
-                                            <option value="{{ $p->id }}"
-                                                    data-puede="{{ $p->puede_reabrir ? 1 : 0 }}">
-                                                {{ $p->nombre }}{{ $p->puede_reabrir ? '' : ' 🔒' }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    <small id="reabrir-aviso" class="text-danger mt-1" style="display:none;">
-                                        <i class="fas fa-exclamation-triangle mr-1"></i>
-                                        Este proyecto ya tiene materiales retirados y no puede reabrirse.
-                                    </small>
-                                </div>
+                            <div class="form-group mb-0">
+                                <label for="descripcion">Descripción <span class="text-muted font-weight-normal">(opcional)</span></label>
+                                <textarea class="form-control" rows="3" maxlength="800" id="descripcion" autocomplete="off"></textarea>
+                            </div>
 
-                                <button type="button"
-                                        id="btn-reabrir"
-                                        class="btn btn-warning btn-sm"
-                                        onclick="reabrirProyecto()"
-                                        disabled>
-                                    <i class="fas fa-lock-open mr-1"></i> Reabrir Proyecto
-                                </button>
-
+                            {{-- SI LO PIDEN LO VOY HABILITAR 23/05/2026 --}}
+                            <div class="form-group mt-3" style="display:none;">
+                                <label for="documento">Documento Acta de Cierre (opcional)</label>
+                                <input type="file" id="documento" class="form-control"
+                                       accept="image/jpeg, image/jpg, image/png, .pdf"/>
                             </div>
                         </div>
-                    </div>
+                        <div class="modal-footer justify-content-between">
+                            <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary" id="btn-cerrar">
+                                <i class="fas fa-lock mr-1"></i> Cerrar proyecto
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
-        </section>
-
+        </div>
     </div>
 @stop
 
 @section('js')
-    <script src="{{ asset('js/jquery.dataTables.js') }}" type="text/javascript"></script>
-    <script src="{{ asset('js/dataTables.bootstrap4.js') }}" type="text/javascript"></script>
     <script src="{{ asset('js/toastr.min.js') }}" type="text/javascript"></script>
     <script src="{{ asset('js/axios.min.js') }}" type="text/javascript"></script>
-    <script src="{{ asset('js/sweetalert2.all.min.js') }}"></script>
     <script src="{{ asset('js/alertaPersonalizada.js') }}"></script>
-    <script src="{{ asset('js/select2.min.js') }}" type="text/javascript"></script>
-    <script src="{{ asset('js/bootstrap-input-spinner.js') }}" type="text/javascript"></script>
-    <script src="{{ asset('js/custom-editors.js') }}" type="text/javascript"></script>
 
     <script>
+        const TITULOS = { abiertos: 'Proyectos por cerrar', cerrados: 'Proyectos cerrados' };
+        let guardando = false;
+
         $(document).ready(function () {
-            document.getElementById('divcontenedor').style.display = 'block';
+            iniciarTabla('#tabla-abiertos', [[0, 'asc']], 2, 'No hay proyectos por cerrar');
+            iniciarTabla('#tabla-cerrados', [[2, 'desc'], [0, 'desc']], null, 'No hay proyectos cerrados');
 
-            // Fecha de hoy por defecto
-            var fecha = new Date();
-            document.getElementById('fecha').value = fecha.toJSON().slice(0, 10);
-
-            // Select2 — cerrar proyecto
-            $('#select-tipoproyecto').select2({
-                theme: 'bootstrap-5',
-                language: { noResults: function () { return 'Búsqueda no encontrada'; } }
-            });
-
-            // Select2 — reabrir proyecto
-            $('#select-reabrir').select2({
-                theme: 'bootstrap-5',
-                placeholder: '— Seleccione —',
-                allowClear: true,
-                language: { noResults: function () { return 'No encontrado'; } }
-            });
-
-            // Cambio en select reabrir
-            $('#select-reabrir').on('change', function () {
-                const puede = $(this).find(':selected').data('puede');
-                const id    = $(this).val();
-
-                if (!id) {
-                    $('#btn-reabrir').prop('disabled', true);
-                    $('#reabrir-aviso').hide();
-                    return;
-                }
-
-                if (puede == 1) {
-                    $('#btn-reabrir').prop('disabled', false);
-                    $('#reabrir-aviso').hide();
-                } else {
-                    $('#btn-reabrir').prop('disabled', true);
-                    $('#reabrir-aviso').show();
-                }
-            });
+            // Al recargar después de reabrir se conserva la lista elegida
+            if (location.hash === '#cerrados') cambiarLista('cerrados');
         });
-    </script>
 
-    <script>
-        // ── Cerrar proyecto ───────────────────────────────────────
-        function guardarTransferencia() {
-            var fecha      = document.getElementById('fecha').value;
-            var descripc   = document.getElementById('descripcion').value;
-            var idproyecto = document.getElementById('select-tipoproyecto').value;
-            var documento  = document.getElementById('documento');
-
-            if (fecha === '') {
-                toastr.error('Fecha es requerida'); return;
-            }
-            if (descripc.length > 800) {
-                toastr.error('Descripción máximo 800 caracteres'); return;
-            }
-            if (idproyecto === '') {
-                toastr.error('Proyecto es requerido'); return;
-            }
-            if (documento.files && documento.files[0]) {
-                if (!documento.files[0].type.match('image/jpeg|image/png|application/pdf')) {
-                    toastr.error('Formatos permitidos: .png .jpg .jpeg .pdf'); return;
-                }
-            }
-
-            Swal.fire({
-                title: '¿Cerrar Proyecto?',
-                text: 'El proyecto quedará marcado como cerrado.',
-                type: 'question',
-                showCancelButton: true,
-                confirmButtonColor: '#28a745',
-                cancelButtonColor: '#d33',
-                cancelButtonText: 'Cancelar',
-                confirmButtonText: 'Sí, cerrar'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    openLoading();
-
-                    let formData = new FormData();
-                    formData.append('fecha',       fecha);
-                    formData.append('descripcion', descripc);
-                    formData.append('idproyecto',  idproyecto);
-                    if (documento.files && documento.files[0]) {
-                        formData.append('documento', documento.files[0]);
-                    }
-
-                    axios.post(urlAdmin + '/admin/generar/salida/transferencia', formData)
-                        .then((response) => {
-                            closeLoading();
-
-                            if (response.data.success === 1) {
-                                Swal.fire({
-                                    title: 'No Guardado',
-                                    text: 'Este proyecto ya fue cerrado anteriormente.',
-                                    type: 'info',
-                                    confirmButtonColor: '#28a745',
-                                    confirmButtonText: 'Aceptar'
-                                });
-                            } else if (response.data.success === 2) {
-                                Swal.fire({
-                                    title: 'Fecha de cierre inválida',
-                                    html: 'La última salida registrada es del <b>' + response.data.ultima_salida + '</b>.<br><br>' +
-                                        'La fecha de cierre (<b>' + response.data.fecha_cierre + '</b>) ' +
-                                        'no puede ser anterior a la última salida.',
-                                    type: 'warning',
-                                    confirmButtonColor: '#d33',
-                                    confirmButtonText: 'Entendido'
-                                });
-                            } else if (response.data.success === 3) {
-                                Swal.fire({
-                                    title: 'Cierre Exitoso',
-                                    text: 'El proyecto ha sido cerrado correctamente.',
-                                    type: 'success',
-                                    confirmButtonColor: '#28a745',
-                                    confirmButtonText: 'Aceptar',
-                                    allowOutsideClick: false,
-                                }).then((result) => {
-                                    if (result.isConfirmed) { window.location.reload(); }
-                                });
-                            } else {
-                                toastr.error('Error al guardar');
-                            }
-                        })
-                        .catch(() => { closeLoading(); toastr.error('Error al guardar'); });
-                }
+        function iniciarTabla(tabla, orden, sinOrdenar, vacia) {
+            $(tabla).DataTable({
+                order: orden,
+                autoWidth: false,
+                pagingType: "full_numbers",
+                columnDefs: sinOrdenar === null ? [] : [{ targets: sinOrdenar, orderable: false, searchable: false }],
+                lengthMenu: [[25, 50, 100, -1], [25, 50, 100, "Todo"]],
+                language: {
+                    sLengthMenu: "Mostrar _MENU_ registros",
+                    sZeroRecords: "No se encontraron proyectos",
+                    sEmptyTable: vacia,
+                    sInfo: "Mostrando _START_ a _END_ de _TOTAL_ registros",
+                    sInfoEmpty: "Mostrando 0 a 0 de 0 registros",
+                    sInfoFiltered: "(filtrado de _MAX_)",
+                    sSearch: "Buscar:",
+                    oPaginate: { sFirst: "Primero", sLast: "Último", sNext: "Siguiente", sPrevious: "Anterior" },
+                    oAria: { sSortAscending: ": ordenar ascendente", sSortDescending: ": ordenar descendente" }
+                },
+                dom:
+                    "<'row align-items-center mb-2'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6 text-md-right'f>>" +
+                    "<'table-responsive'tr>" +
+                    "<'row align-items-center'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>"
             });
+
+            $(tabla + '_length select').addClass('form-control form-control-sm');
+            $(tabla + '_filter input').addClass('form-control form-control-sm').attr('placeholder', 'Nombre o código');
+        }
+
+        function cambiarLista(lista) {
+            $('.filtro-estado button').removeClass('activo').filter('[data-lista="' + lista + '"]').addClass('activo');
+            $('#titulo-tabla').text(TITULOS[lista]);
+            $('#lista-abiertos').toggle(lista === 'abiertos');
+            $('#lista-cerrados').toggle(lista === 'cerrados');
+            history.replaceState(null, '', '#' + lista);
+        }
+
+        function nombreDe(boton) {
+            return $(boton).closest('tr').find('.celda-proyecto').text();
+        }
+
+        // Fecha local (toJSON usa UTC y por la noche daría el día siguiente)
+        function hoy() {
+            var f = new Date();
+            return f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0');
+        }
+
+        // ── Cerrar proyecto ───────────────────────────────────────
+        function modalCerrar(id, boton) {
+            document.getElementById('formulario-cerrar').reset();
+            $('#id-proyecto').val(id);
+            $('#nombre-proyecto').text(nombreDe(boton));
+            $('#fecha').val(hoy());
+            $('#modalCerrar').modal('show');
+        }
+
+        function guardarTransferencia() {
+            if (guardando) return;
+
+            var fecha = $('#fecha').val();
+            var descripcion = $('#descripcion').val().trim();
+            var documento = document.getElementById('documento').files[0];
+
+            if (fecha === '') return toastr.error('Fecha es requerida');
+            if (descripcion.length > 800) return toastr.error('Descripción máximo 800 caracteres');
+            if (documento && !documento.type.match('image/jpeg|image/png|application/pdf')) {
+                return toastr.error('Formatos permitidos: .png .jpg .jpeg .pdf');
+            }
+
+            var formData = new FormData();
+            formData.append('fecha', fecha);
+            formData.append('descripcion', descripcion);
+            formData.append('idproyecto', $('#id-proyecto').val());
+            if (documento) formData.append('documento', documento);
+
+            guardando = true;
+            var boton = $('#btn-cerrar').prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Cerrando...');
+
+            axios.post(urlAdmin + '/admin/generar/salida/transferencia', formData)
+                .then(function (response) {
+                    var r = response.data;
+                    if (r.success === 3) {
+                        $('#modalCerrar').modal('hide');
+                        avisar('success', 'Proyecto cerrado', 'El proyecto se cerró correctamente.', true);
+                    } else if (r.success === 1) {
+                        $('#modalCerrar').modal('hide');
+                        avisar('info', 'Ya estaba cerrado', 'Este proyecto ya fue cerrado anteriormente.', true);
+                    } else if (r.success === 2) {
+                        // El modal sigue abierto para corregir la fecha
+                        avisar('warning', 'Fecha de cierre inválida',
+                            'El último movimiento del proyecto es del ' + r.ultima_salida + '. La fecha de cierre (' + r.fecha_cierre + ') no puede ser anterior.');
+                    } else {
+                        toastr.error('No se pudo cerrar el proyecto');
+                    }
+                })
+                .catch(function () {
+                    toastr.error('No se pudo cerrar el proyecto');
+                })
+                .finally(function () {
+                    guardando = false;
+                    boton.prop('disabled', false).html('<i class="fas fa-lock mr-1"></i> Cerrar proyecto');
+                });
         }
 
         // ── Reabrir proyecto ──────────────────────────────────────
-        function reabrirProyecto() {
-            const id     = $('#select-reabrir').val();
-            const nombre = $('#select-reabrir option:selected').text().replace(' 🔒', '').trim();
-
-            if (!id) { toastr.error('Seleccione un proyecto'); return; }
-
+        function reabrirProyecto(id, boton) {
             Swal.fire({
                 title: '¿Reabrir proyecto?',
-                html: 'El proyecto <b>' + nombre + '</b> volverá a estar activo.<br>' +
-                    '<small class="text-muted">Se eliminará el snapshot de cierre.</small>',
+                text: nombreDe(boton) + '. Volverá a estar vigente y se eliminará el inventario guardado al cerrarlo.',
                 type: 'question',
                 showCancelButton: true,
-                confirmButtonColor: '#28a745',
-                cancelButtonColor: '#6c757d',
+                confirmButtonColor: '#007bff',
                 cancelButtonText: 'Cancelar',
                 confirmButtonText: 'Sí, reabrir'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    openLoading();
+            }).then(function (result) {
+                if (!result.value) return;
+                openLoading();
 
-                    axios.post(urlAdmin + '/admin/proyectos/reabrir', { id: id })
-                        .then((response) => {
-                            closeLoading();
+                axios.post(urlAdmin + '/admin/proyectos/reabrir', { id: id })
+                    .then(function (response) {
+                        closeLoading();
+                        var r = response.data;
+                        if (r.success === 1) {
+                            avisar('success', 'Proyecto reabierto', 'El proyecto vuelve a estar vigente.', true);
+                        } else if (r.success === 2) {
+                            avisar('warning', 'No se puede reabrir', r.msg, true);
+                        } else if (r.success === 0) {
+                            avisar('info', 'Ya estaba abierto', 'El proyecto no existe o ya está vigente.', true);
+                        } else {
+                            toastr.error('No se pudo reabrir el proyecto');
+                        }
+                    })
+                    .catch(function () {
+                        closeLoading();
+                        toastr.error('No se pudo reabrir el proyecto');
+                    });
+            });
+        }
 
-                            switch (response.data.success) {
-                                case 1:
-                                    Swal.fire({
-                                        title: 'Proyecto Reabierto',
-                                        text: 'El proyecto ha sido reabierto correctamente.',
-                                        type: 'success',
-                                        confirmButtonColor: '#28a745',
-                                        confirmButtonText: 'Aceptar',
-                                        allowOutsideClick: false,
-                                    }).then(() => { window.location.reload(); });
-                                    break;
-
-                                case 2:
-                                    Swal.fire({
-                                        title: 'No se puede reabrir',
-                                        text: response.data.msg,
-                                        type: 'warning',
-                                        confirmButtonColor: '#d33',
-                                        confirmButtonText: 'Entendido'
-                                    });
-                                    break;
-
-                                case 0:
-                                    toastr.error('El proyecto no existe o ya está abierto');
-                                    break;
-
-                                default:
-                                    toastr.error('Error al reabrir el proyecto');
-                            }
-                        })
-                        .catch(() => { closeLoading(); toastr.error('Error al reabrir'); });
-                }
+        function avisar(tipo, titulo, texto, recargar) {
+            Swal.fire({
+                title: titulo,
+                text: texto,
+                type: tipo,
+                confirmButtonColor: '#007bff',
+                confirmButtonText: 'Aceptar',
+                allowOutsideClick: !recargar
+            }).then(function () {
+                if (recargar) location.reload();
             });
         }
     </script>

@@ -17,26 +17,7 @@
     <link href="{{ asset('css/select2.min.css') }}" type="text/css" rel="stylesheet">
     <link href="{{ asset('css/select2-bootstrap-5-theme.min.css') }}" type="text/css" rel="stylesheet">
 
-    <li class="nav-item dropdown">
-        <a href="#" class="nav-link" data-toggle="dropdown">
-            <i class="fas fa-cogs"></i>
-            <span class="d-none d-md-inline">{{ Auth::guard('admin')->user()->nombre }}</span>
-        </a>
-        <div class="dropdown-menu dropdown-menu-right">
-            <a href="{{ route('admin.perfil') }}" class="dropdown-item">
-                <i class="fas fa-user mr-2"></i>Editar Perfil
-            </a>
-        </div>
-    </li>
-    <li class="nav-item">
-        <form action="{{ route('admin.logout') }}" method="POST" class="d-inline">
-            @csrf
-            <button type="submit" class="nav-link btn btn-link border-0 bg-transparent">
-                <i class="fas fa-sign-out-alt"></i>
-                <span class="d-none d-md-inline">Cerrar Sesión</span>
-            </button>
-        </form>
-    </li>
+    @include('backend.nombreusuario')
 @endsection
 
 @section('content')
@@ -103,6 +84,8 @@
         .badge-reservado { background: #6f42c1; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 4px; }
         .tr-reservado { background: #faf5ff !important; }
         .tr-en-detalle { background: #eef6ff !important; }
+        /* AdminLTE agrega un elemento invisible al final que dejaba los botones al centro */
+        .card-footer.d-flex::after { display: none; }
     </style>
 
     <div id="divcontenedor" style="display:none">
@@ -115,8 +98,8 @@
                         <h3><i class="fas fa-lock mr-2"></i>Paso 1 — Seleccionar Proyecto Cerrado</h3>
                     </div>
                     <div class="card-body">
-                        <div class="row align-items-end">
-                            <div class="col-md-10">
+                        <div class="row">
+                            <div class="col-12">
                                 <label class="field-label"><i class="fas fa-lock mr-1"></i>Proyecto Cerrado</label>
                                 <select class="form-control" id="select-proyecto">
                                     <option value="0" selected disabled>Seleccionar Proyecto Cerrado…</option>
@@ -124,13 +107,6 @@
                                         <option value="{{ $item->id }}">{{ $item->nombre }}</option>
                                     @endforeach
                                 </select>
-                            </div>
-                            <div class="col-md-2">
-                                <button type="button" id="btnCargarMateriales"
-                                        onclick="cargarMaterialesProyecto()"
-                                        class="btn btn-primary btn-block" disabled>
-                                    <i class="fas fa-search mr-1"></i> Buscar
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -588,15 +564,15 @@
 
                         <div class="form-group">
                             <label class="field-label"><i class="fas fa-user mr-1"></i>SOLICITANTE</label>
-                            <input type="text" class="form-control" id="form003-nombre-z1" value="SOLICITANTE" placeholder="Nombre completo">
+                            <input type="text" class="form-control" id="form003-nombre-z1" value="{{ \App\Support\Firmas::textos('form003')[0] }}" placeholder="Nombre completo">
                         </div>
                         <div class="form-group">
                             <label class="field-label"><i class="fas fa-user mr-1"></i>JEFE INMEDIATO</label>
-                            <input type="text" class="form-control" id="form003-nombre-z2" value="JEFE INMEDIATO" placeholder="Nombre completo">
+                            <input type="text" class="form-control" id="form003-nombre-z2" value="{{ \App\Support\Firmas::textos('form003')[1] }}" placeholder="Nombre completo">
                         </div>
                         <div class="form-group">
                             <label class="field-label"><i class="fas fa-user mr-1"></i>ENCARGADO DE BODEGA DE PROYECTO O RESPONSABLE ASIGNADO</label>
-                            <input type="text" class="form-control" id="form003-nombre-z3" value="ENCARGADO DE BODEGA DE PROYECTO O RESPONSABLE ASIGNADO" placeholder="Nombre completo">
+                            <input type="text" class="form-control" id="form003-nombre-z3" value="{{ \App\Support\Firmas::textos('form003')[2] }}" placeholder="Nombre completo">
                         </div>
 
                     </div>
@@ -693,12 +669,12 @@
 
                         <div class="form-group">
                             <label class="field-label"><i class="fas fa-user mr-1"></i>ENTREGADO POR</label>
-                            <input type="text" class="form-control" id="nombrefirma-d1" value="ENCARGADO DE BODEGA DE PROYECTO O RESPONSABLE ASIGNADO" placeholder="Nombre completo">
+                            <input type="text" class="form-control" id="nombrefirma-d1" value="{{ \App\Support\Firmas::textos('acta')[0] }}" placeholder="Nombre completo">
                         </div>
 
                         <div class="form-group">
                             <label class="field-label"><i class="fas fa-user mr-1"></i>RECIBIDO POR:</label>
-                            <input type="text" class="form-control" id="nombrefirma-d2" value="RESPONSABLE DEL PROYECTO O SOLICITANTE" placeholder="Nombre completo">
+                            <input type="text" class="form-control" id="nombrefirma-d2" value="{{ \App\Support\Firmas::textos('acta')[1] }}" placeholder="Nombre completo">
                         </div>
 
 
@@ -739,7 +715,8 @@
             document.getElementById("divcontenedor").style.display = "block";
 
             var hoy = new Date();
-            document.getElementById('fecha').value = hoy.toJSON().slice(0, 10);
+            // Fecha local (toJSON usa UTC y por la noche daría el día siguiente)
+            document.getElementById('fecha').value = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
 
             $('#select-proyecto').select2({
                 theme: "bootstrap-5",
@@ -768,9 +745,10 @@
 
             $('#select-proyecto').on('change', function () {
                 var val = $(this).val();
-                $('#btnCargarMateriales').prop('disabled', !val || val === '0');
                 ocultarPasos();
                 $('#select-proyecto').select2('close');
+                // Buscar de una vez al elegir el proyecto
+                if (val && val !== '0') cargarMaterialesProyecto();
             });
         });
 
@@ -794,8 +772,11 @@
             openLoading();
             axios.post(urlAdmin + '/admin/transferencia/materiales/cerrado', { id_proyecto: idProyecto })
                 .then((response) => {
+                    // Si ya se eligió otro proyecto, esta respuesta no corresponde
+                    if ($('#select-proyecto').val() !== idProyecto) return;
+
                     closeLoading();
-                    if (response.data.success !== 1) { toastr.error('Error al cargar materiales'); return; }
+                    if (response.data.success !== 1) { errorAlCargar(); return; }
 
                     var lista = response.data.materiales;
                     if (!lista || lista.length === 0) {
@@ -846,7 +827,13 @@
                     tipoDestino = null;
                     limpiarPills();
                 })
-                .catch(() => { closeLoading(); toastr.error('Error al cargar'); });
+                .catch(() => { closeLoading(); errorAlCargar(); });
+        }
+
+        // Deja el selector vacío para poder elegir de nuevo el mismo proyecto
+        function errorAlCargar() {
+            $('#select-proyecto').val('0').trigger('change.select2');
+            toastr.error('Error al cargar materiales. Elija el proyecto de nuevo.');
         }
 
         function seleccionarMaterial(btn) {
@@ -1142,7 +1129,7 @@
                 Swal.fire({
                     title: '¿Confirmar reserva?',
                     text:  '¿Reservar estos materiales? Quedarán bloqueados hasta su despacho.',
-                    type: 'question', showCancelButton: true,
+                    icon: 'question', showCancelButton: true,
                     confirmButtonColor: '#6f42c1', cancelButtonColor: '#d33',
                     cancelButtonText: 'Cancelar', confirmButtonText: 'Sí, reservar'
                 }).then((result) => { if (result.isConfirmed) ejecutarGuardar('guardar'); });
@@ -1229,17 +1216,33 @@
                                 html: '<b>' + response.data.nombre_material + '</b><br><br>' +
                                     'Solicitado: <b>' + response.data.cantidad_pedida + '</b><br>' +
                                     'Disponible libre: <b>' + response.data.disponible + '</b>',
-                                type: 'warning', confirmButtonColor: '#d33', confirmButtonText: 'Entendido'
+                                icon: 'warning', confirmButtonColor: '#d33', confirmButtonText: 'Entendido'
                             });
                         } else if (response.data.success === 10) {
                             Swal.fire({
                                 title: 'Materiales Reservados',
-                                type: 'success',
+                                icon: 'success',
                                 allowOutsideClick: false,
                                 confirmButtonColor: '#6f42c1',
                                 confirmButtonText: 'Aceptar'
                             }).then((r) => { if (r.isConfirmed) location.reload(); });
-                        } else {
+                        }
+
+                            else if (response.data.success === 5) {
+                            Swal.fire({
+                                title: 'Proyecto origen no válido',
+                                text: 'El proyecto origen no está cerrado.',
+                                icon: 'error', confirmButtonColor: '#d33', confirmButtonText: 'Entendido'
+                            });
+                        } else if (response.data.success === 6) {
+                            Swal.fire({
+                                title: 'Fecha no válida',
+                                html: 'La fecha de la reserva no puede ser anterior al cierre del proyecto.<br><br>' +
+                                    'Fecha de cierre: <b>' + response.data.fecha_cierre + '</b>',
+                                icon: 'error', confirmButtonColor: '#d33', confirmButtonText: 'Entendido'
+                            });
+                        }
+                        else {
                             toastr.error('Error al guardar reserva');
                         }
                     })
@@ -1279,7 +1282,7 @@
                             html: '<b>' + response.data.nombre_material + '</b><br><br>' +
                                 'Solicitado: <b>' + response.data.cantidad_pedida + '</b><br>' +
                                 'Disponible libre: <b>' + response.data.disponible + '</b>',
-                            type: 'warning',
+                            icon: 'warning',
                             confirmButtonColor: '#d33',
                             confirmButtonText: 'Entendido'
                         });
@@ -1288,7 +1291,7 @@
                         Swal.fire({
                             title: 'Proyecto destino no válido',
                             text: 'El proyecto destino está cerrado o no existe. Selecciona un proyecto activo.',
-                            type: 'error',
+                            icon: 'error',
                             confirmButtonColor: '#d33',
                             confirmButtonText: 'Entendido'
                         });
@@ -1297,7 +1300,7 @@
                         Swal.fire({
                             title: 'Proyecto origen no válido',
                             text: 'El proyecto origen no está cerrado. Esta operación solo aplica a proyectos cerrados.',
-                            type: 'error',
+                            icon: 'error',
                             confirmButtonColor: '#d33',
                             confirmButtonText: 'Entendido'
                         });
@@ -1307,7 +1310,7 @@
                             title: 'Fecha no válida',
                             html: 'La fecha de la transferencia no puede ser anterior al cierre del proyecto.<br><br>' +
                                 'Fecha de cierre: <b>' + response.data.fecha_cierre + '</b>',
-                            type: 'error',
+                            icon: 'error',
                             confirmButtonColor: '#d33',
                             confirmButtonText: 'Entendido'
                         });
@@ -1319,7 +1322,7 @@
                         };
                         Swal.fire({
                             title: titulos[tipoDestino] || 'Guardado',
-                            type: 'success',
+                            icon: 'success',
                             allowOutsideClick: false,
                             confirmButtonColor: '#28a745',
                             confirmButtonText: 'Aceptar'
@@ -1329,7 +1332,7 @@
                         Swal.fire({
                             title: 'Error inesperado',
                             text: 'Ocurrió un error al procesar la operación. Contacta al administrador.',
-                            type: 'error',
+                            icon: 'error',
                             confirmButtonColor: '#d33',
                             confirmButtonText: 'Entendido'
                         });

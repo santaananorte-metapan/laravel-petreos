@@ -2,263 +2,198 @@
 
 @section('title', 'Reportes de Entradas y Salidas')
 
-@section('plugins.Sweetalert2', true)
-@include('backend.urlglobal')
-
 @section('content_top_nav_right')
     <link href="{{ asset('css/toastr.min.css') }}" type="text/css" rel="stylesheet" />
     <link href="{{ asset('css/select2.min.css') }}" type="text/css" rel="stylesheet">
     <link href="{{ asset('css/select2-bootstrap-5-theme.min.css') }}" type="text/css" rel="stylesheet">
 
-    <li class="nav-item dropdown">
-        <a href="#" class="nav-link" data-toggle="dropdown">
-            <i class="fas fa-cogs"></i>
-            <span class="d-none d-md-inline">{{ Auth::guard('admin')->user()->nombre }}</span>
-        </a>
-        <div class="dropdown-menu dropdown-menu-right">
-            <a href="{{ route('admin.perfil') }}" class="dropdown-item">
-                <i class="fas fa-user mr-2"></i>Editar Perfil
-            </a>
-        </div>
-    </li>
-    <li class="nav-item">
-        <form action="{{ route('admin.logout') }}" method="POST" class="d-inline">
-            @csrf
-            <button type="submit" class="nav-link btn btn-link border-0 bg-transparent">
-                <i class="fas fa-sign-out-alt"></i>
-                <span class="d-none d-md-inline">Cerrar Sesión</span>
-            </button>
-        </form>
-    </li>
+    @include('backend.nombreusuario')
 @endsection
+
+@section('content_header')
+    <h1>Reportes de Entradas y Salidas</h1>
+@stop
 
 @section('content')
     <style>
-        *:focus { outline: none; }
+        .card-info { border: none; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 18px rgba(33,86,175,.13); }
+        .seccion-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; background: linear-gradient(135deg, #1a3a6b 0%, #2156af 100%); padding: 12px 18px; }
+        .seccion-header h3 { color: #fff; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin: 0; }
+        .field-label { font-size: 11px; font-weight: 700; color: #6b7a99; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; display: block; }
 
-        .reporte-card {
-            border: none; border-radius: 12px;
-            box-shadow: 0 2px 18px rgba(0,0,0,.10);
-            margin-bottom: 24px; overflow: hidden;
-        }
-        .reporte-header {
-            padding: 14px 20px; display: flex;
-            align-items: center; gap: 12px;
-        }
-        .reporte-header.entradas { background: linear-gradient(135deg, #1a6b2a, #28a745); }
-        .reporte-header.salidas  { background: linear-gradient(135deg, #6b1a1a, #dc3545); }
-        .reporte-header i  { font-size: 22px; color: #fff; }
-        .reporte-header h5 {
-            color: #fff; font-size: 14px; font-weight: 700;
-            text-transform: uppercase; letter-spacing: .05em; margin: 0;
-        }
-        .reporte-body { padding: 22px 24px; background: #fff; }
-        .field-label {
-            font-size: 11px; font-weight: 700; color: #6b7a99;
-            text-transform: uppercase; letter-spacing: .06em;
-            margin-bottom: 6px; display: block;
-        }
-        .divider { border: none; border-top: 2px dashed #e8eef8; margin: 12px 0 18px 0; }
-        .btn-pdf {
-            display: inline-flex; align-items: center; gap: 8px;
-            padding: 8px 20px; border-radius: 8px; font-weight: 600;
-            font-size: 13px; border: none; cursor: pointer;
-            transition: all .2s; margin-top: 14px;
-        }
-        .btn-pdf.verde { background: linear-gradient(135deg, #1a6b2a, #28a745); color: #fff; box-shadow: 0 4px 14px rgba(40,167,69,.35); }
-        .btn-pdf.rojo  { background: linear-gradient(135deg, #6b1a1a, #dc3545); color: #fff; box-shadow: 0 4px 14px rgba(220,53,69,.35); }
-        .btn-pdf:hover { transform: translateY(-1px); filter: brightness(1.08); color: #fff; }
-
-        .fecha-row { display: flex; gap: 14px; margin-bottom: 14px; }
-        .fecha-box { flex: 1; }
-        .fecha-box label {
-            font-size: 11px; font-weight: 700; color: #6b7a99;
-            text-transform: uppercase; margin-bottom: 4px; display: block;
-        }
+        /* Opciones que se eligen con un clic (son radios) */
+        .opciones { display: flex; flex-wrap: wrap; margin: 0 -6px 14px; }
+        .opcion { flex: 1 1 220px; margin: 0 6px 10px; padding: 12px 14px; border: 2px solid #dbe4f3; border-radius: 8px; cursor: pointer; font-weight: 400; }
+        .opcion:hover { border-color: #9db8e6; }
+        .opcion input { position: absolute; opacity: 0; }
+        .opcion b { display: block; color: #1a3a6b; }
+        .opcion small { color: #6b7a99; }
+        .opcion.elegida { border-color: #2156af; background: #eef4ff; }
+        .opcion:focus-within { box-shadow: 0 0 0 3px rgba(33,86,175,.25); }
     </style>
 
-    <div id="divcontenedor" style="display:none">
-        <section class="content">
-            <div class="container-fluid">
-                <div class="row">
-
-                    {{-- ══ ENTRADAS ══ --}}
-                    <div class="col-md-6">
-                        <div class="reporte-card">
-                            <div class="reporte-header entradas">
-                                <i class="fas fa-arrow-circle-down"></i>
-                                <h5>Entrada de Materiales por Proyecto</h5>
-                            </div>
-                            <div class="reporte-body">
-                                <p style="font-size:13px; color:#666; margin-bottom:14px;">
-                                    Materiales que han ingresado a un proyecto en un rango de fechas.
-                                </p>
-                                <hr class="divider">
-
-                                <div class="fecha-row">
-                                    <div class="fecha-box">
-                                        <label>Desde</label>
-                                        <input type="date" class="form-control" id="entrada-desde">
-                                    </div>
-                                    <div class="fecha-box">
-                                        <label>Hasta</label>
-                                        <input type="date" class="form-control" id="entrada-hasta">
-                                    </div>
-                                </div>
-
-                                <label class="field-label">
-                                    <i class="fas fa-project-diagram mr-1"></i>Proyecto
-                                </label>
-                                <select class="form-control" id="select-proyecto-entrada">
-                                    @foreach($proyectos as $dd)
-                                        <option value="{{ $dd->id }}"
-                                                data-cerrado="{{ $dd->transferido ? '1' : '0' }}">
-                                            {{ $dd->nombre }}
-                                        </option>
-                                    @endforeach
-                                </select>
-
-                                <label class="field-label mt-3">Tipo de Reporte</label>
-                                <select class="form-control" id="tipo-entrada" style="width:200px">
-                                    <option value="1">Juntos</option>
-                                    <option value="2">Separado</option>
-                                </select>
-
-                                <br>
-                                <button type="button" onclick="generarPdfEntrada()" class="btn-pdf verde">
-                                    <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                    Generar PDF
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- ══ SALIDAS ══ --}}
-                    <div class="col-md-6">
-                        <div class="reporte-card">
-                            <div class="reporte-header salidas">
-                                <i class="fas fa-arrow-circle-up"></i>
-                                <h5>Salidas de Materiales por Proyecto</h5>
-                            </div>
-                            <div class="reporte-body">
-                                <p style="font-size:13px; color:#666; margin-bottom:14px;">
-                                    Materiales que han salido de un proyecto en un rango de fechas.
-                                </p>
-                                <p style="font-size:13px; color:#666; margin-bottom:14px; font-weight: bold">
-                                    Marca el registro cuando fueron por Transferencia. Todas las salidas de los Materiales
-                                </p>
-                                <hr class="divider">
-
-                                <div class="fecha-row">
-                                    <div class="fecha-box">
-                                        <label>Desde</label>
-                                        <input type="date" class="form-control" id="salida-desde">
-                                    </div>
-                                    <div class="fecha-box">
-                                        <label>Hasta</label>
-                                        <input type="date" class="form-control" id="salida-hasta">
-                                    </div>
-                                </div>
-
-                                <label class="field-label">
-                                    <i class="fas fa-project-diagram mr-1"></i>Proyecto
-                                </label>
-                                <select class="form-control" id="select-proyecto-salida">
-                                    @foreach($proyectos as $dd)
-                                        <option value="{{ $dd->id }}"
-                                                data-cerrado="{{ $dd->transferido ? '1' : '0' }}">
-                                            {{ $dd->nombre }}
-                                        </option>
-                                    @endforeach
-                                </select>
-
-                                <label class="field-label mt-3">Tipo de Reporte</label>
-                                <select class="form-control" id="tipo-salida" style="width:200px">
-                                    <option value="1">Juntos</option>
-                                    <option value="2">Separado</option>
-                                </select>
-
-                                <br>
-                                <button type="button" onclick="generarPdfSalida()" class="btn-pdf rojo">
-                                    <img src="{{ asset('images/logopdf.png') }}" width="22px" height="22px">
-                                    Generar PDF
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
+    <section class="content">
+        <div class="container-fluid">
+            <div class="card card-info">
+                <div class="seccion-header">
+                    <h3><i class="fas fa-file-pdf mr-2"></i>Generar reporte</h3>
                 </div>
-            </div>
-        </section>
-    </div>
+                <form id="form-reporte" onsubmit="event.preventDefault(); generarPdf();">
+                    <div class="card-body">
 
+                        <span class="field-label">¿Qué quiere ver?</span>
+                        <div class="opciones" role="radiogroup" aria-label="Reporte">
+                            <label class="opcion">
+                                <input type="radio" name="reporte" value="quehaentrado" checked>
+                                <b><i class="fas fa-arrow-circle-down mr-1"></i> Entradas</b>
+                                <small>Materiales que ingresaron al proyecto.</small>
+                            </label>
+                            <label class="opcion">
+                                <input type="radio" name="reporte" value="quehasalido">
+                                <b><i class="fas fa-arrow-circle-up mr-1"></i> Salidas</b>
+                                <small>Todo lo que salió del proyecto, incluidas las transferencias.</small>
+                            </label>
+                            <label class="opcion">
+                                <input type="radio" name="reporte" value="reingresos">
+                                <b><i class="fas fa-undo mr-1"></i> Reingresos</b>
+                                <small>Materiales que salieron y volvieron a bodega.</small>
+                            </label>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="field-label" for="select-proyecto">Proyecto <span class="text-danger">*</span></label>
+                            <select class="form-control" id="select-proyecto" style="width: 100%">
+                                <option value=""></option>
+                                @foreach($proyectos as $dd)
+                                    <option value="{{ $dd->id }}" data-cerrado="{{ $dd->transferido ? '1' : '0' }}">{{ $dd->nombre }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="form-row align-items-end">
+                            <div class="form-group col-6 col-md-3">
+                                <label class="field-label" for="fecha-desde">Desde</label>
+                                <input type="date" class="form-control" id="fecha-desde">
+                            </div>
+                            <div class="form-group col-6 col-md-3">
+                                <label class="field-label" for="fecha-hasta">Hasta</label>
+                                <input type="date" class="form-control" id="fecha-hasta">
+                            </div>
+                            <div class="form-group col-md-6">
+                                <button type="button" class="btn btn-outline-primary btn-sm mb-1" onclick="ponerPeriodo('mes')">Este mes</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm mb-1" onclick="ponerPeriodo('mes-pasado')">Mes pasado</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm mb-1" onclick="ponerPeriodo('anio')">Este año</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm mb-1" onclick="ponerPeriodo('todas')">Todas las fechas</button>
+                            </div>
+                        </div>
+                        <small class="text-muted d-block mb-3" id="ayuda-fechas"></small>
+
+                        <span class="field-label">Tipo de reporte</span>
+                        <div class="opciones mb-0" role="radiogroup" aria-label="Tipo de reporte">
+                            <label class="opcion">
+                                <input type="radio" name="tipo" value="1" checked>
+                                <b>Juntos</b>
+                                <small>Una sola lista: suma cada material por precio, con subtotal por objeto específico.</small>
+                            </label>
+                            <label class="opcion">
+                                <input type="radio" name="tipo" value="2">
+                                <b>Separado</b>
+                                <small id="ayuda-separado"></small>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="card-footer text-right">
+                        <button type="submit" class="btn btn-success"><i class="fas fa-file-pdf mr-1"></i> Generar PDF</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
 @stop
 
 @section('js')
     <script src="{{ asset('js/toastr.min.js') }}"></script>
-    <script src="{{ asset('js/axios.min.js') }}"></script>
-    <script src="{{ asset('js/sweetalert2.all.min.js') }}"></script>
     <script src="{{ asset('js/select2.min.js') }}"></script>
 
     <script>
+        var rutaReporte = "{{ url('/admin/reporte') }}";
 
-        // ── Formato con badge rojo si está cerrado ────────────────────────
-        function formatProyecto(option) {
-            if (!option.id) return option.text;
-            var esCerrado = $(option.element).data('cerrado');
-            if (esCerrado == '1') {
-                return $('<span>' + option.text +
-                    ' <span style="background:#dc3545; color:#fff; font-size:10px; ' +
-                    'font-weight:700; padding:2px 7px; border-radius:4px; ' +
-                    'vertical-align:middle;">CERRADO</span></span>');
+        var ayudas = {
+            quehaentrado: {
+                fechas: 'Filtra por la fecha de la entrada. Vacías: todas las fechas.',
+                separado: 'Cada entrada aparte, con su fecha, factura y descripción.'
+            },
+            quehasalido: {
+                fechas: 'Filtra por la fecha de la salida. Vacías: todas las fechas.',
+                separado: 'Cada salida aparte, con su fecha y descripción. Señala las que fueron por transferencia.'
+            },
+            reingresos: {
+                fechas: 'Filtra por la fecha del reingreso. Vacías: todas las fechas.',
+                separado: 'Cada reingreso aparte, con su justificación y la fecha de la salida.'
             }
-            return option.text;
-        }
+        };
 
-        $(document).ready(function () {
-            document.getElementById("divcontenedor").style.display = "block";
-
-            $('#select-proyecto-entrada').select2({
-                theme:             "bootstrap-5",
-                templateResult:    formatProyecto,
-                templateSelection: formatProyecto,
-                escapeMarkup:      function (m) { return m; },
-                language: { noResults: function () { return "Búsqueda no encontrada"; } }
+        $(function () {
+            $('#select-proyecto').select2({
+                theme: 'bootstrap-5',
+                placeholder: 'Seleccione un proyecto...',
+                templateResult: formatoProyecto,
+                templateSelection: formatoProyecto,
+                language: { noResults: function () { return 'Búsqueda no encontrada'; } }
             });
 
-            $('#select-proyecto-salida').select2({
-                theme:             "bootstrap-5",
-                templateResult:    formatProyecto,
-                templateSelection: formatProyecto,
-                escapeMarkup:      function (m) { return m; },
-                language: { noResults: function () { return "Búsqueda no encontrada"; } }
+            $(document).on('select2:open', function () {
+                var campo = document.querySelector('.select2-container--open .select2-search__field');
+                if (campo) campo.focus();
             });
+
+            $('#form-reporte input[type=radio]').on('change', pintarOpciones);
+            pintarOpciones();
         });
 
-        function generarPdfEntrada() {
-            var idproy = $('#select-proyecto-entrada').val();
-            var desde  = document.getElementById('entrada-desde').value || 'null';
-            var hasta  = document.getElementById('entrada-hasta').value || 'null';
-            var tipo   = document.getElementById('tipo-entrada').value;
-
-            if (!idproy) { toastr.error('Proyecto es requerido'); return; }
-            if (!tipo)   { toastr.error('Seleccionar Tipo');      return; }
-
-            window.open("{{ URL::to('admin/reporte/quehaentrado/proyectos/pdf') }}/"
-                + idproy + "/" + desde + "/" + hasta + "/" + tipo);
+        function formatoProyecto(opcion) {
+            if (!opcion.id) return opcion.text;
+            var cerrado = $(opcion.element).data('cerrado') == '1';
+            return $('<span>').text(' ' + opcion.text).prepend($('<span class="badge">')
+                .addClass(cerrado ? 'badge-danger' : 'badge-success').text(cerrado ? 'CERRADO' : 'EN EJECUCIÓN'));
         }
 
-        function generarPdfSalida() {
-            var idproy = $('#select-proyecto-salida').val();
-            var desde  = document.getElementById('salida-desde').value || 'null';
-            var hasta  = document.getElementById('salida-hasta').value || 'null';
-            var tipo   = document.getElementById('tipo-salida').value;
+        function elegido(nombre) { return $('input[name=' + nombre + ']:checked').val(); }
 
-            if (!idproy) { toastr.error('Proyecto es requerido'); return; }
-            if (!tipo)   { toastr.error('Seleccionar Tipo');      return; }
+        function pintarOpciones() {
+            $('.opcion').each(function () { $(this).toggleClass('elegida', $(this).find('input').prop('checked')); });
+            $('#ayuda-fechas').text(ayudas[elegido('reporte')].fechas);
+            $('#ayuda-separado').text(ayudas[elegido('reporte')].separado);
+        }
 
-            window.open("{{ URL::to('admin/reporte/quehasalido/proyectos/pdf') }}/"
-                + idproy + "/" + desde + "/" + hasta + "/" + tipo);
+        // ── Periodos rápidos ──────────────────────────────────────
+        function ponerPeriodo(cual) {
+            var hoy = new Date(), a = hoy.getFullYear(), m = hoy.getMonth();
+            var rango = {
+                'mes': [new Date(a, m, 1), new Date(a, m + 1, 0)],
+                'mes-pasado': [new Date(a, m - 1, 1), new Date(a, m, 0)],
+                'anio': [new Date(a, 0, 1), new Date(a, 11, 31)]
+            }[cual];
+            $('#fecha-desde').val(rango ? textoFecha(rango[0]) : '');
+            $('#fecha-hasta').val(rango ? textoFecha(rango[1]) : '');
+        }
+
+        function textoFecha(f) {
+            return f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0');
+        }
+
+        // ── PDF ───────────────────────────────────────────────────
+        function generarPdf() {
+            var proyecto = $('#select-proyecto').val();
+            var desde = $('#fecha-desde').val();
+            var hasta = $('#fecha-hasta').val();
+
+            if (!proyecto) { toastr.error('Seleccione un proyecto'); return; }
+            // Con una sola fecha el reporte saldría con todas, sin avisar
+            if (!desde !== !hasta) { toastr.error('Indique ambas fechas o deje las dos vacías'); return; }
+            if (desde > hasta) { toastr.error('La fecha "Desde" no puede ser mayor que "Hasta"'); return; }
+
+            window.open([rutaReporte, elegido('reporte'), 'proyectos/pdf', proyecto, desde || 'null', hasta || 'null', elegido('tipo')].join('/'));
         }
     </script>
 @endsection

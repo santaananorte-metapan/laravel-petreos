@@ -18,54 +18,55 @@
     <link href="{{ asset('css/toastr.min.css') }}" type="text/css" rel="stylesheet" />
 
 
-    <li class="nav-item dropdown">
-        <a href="#" class="nav-link" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
-            <i class="fas fa-cogs"></i>
-            <span class="d-none d-md-inline">
-            {{ Auth::guard('admin')->user()->nombre }}
-        </span>
-        </a>
-
-        <div class="dropdown-menu dropdown-menu-right">
-            <a href="{{ route('admin.perfil') }}" class="dropdown-item">
-                <i class="fas fa-user mr-2"></i>
-                Editar Perfil
-            </a>
-        </div>
-    </li>
-
-    <li class="nav-item">
-        <form action="{{ route('admin.logout') }}" method="POST" class="d-inline">
-            @csrf
-
-            <button type="submit" class="nav-link btn btn-link border-0 bg-transparent">
-                <i class="fas fa-sign-out-alt"></i>
-                <span class="d-none d-md-inline">Cerrar Sesión</span>
-            </button>
-        </form>
-    </li>
+    @include('backend.nombreusuario')
 @endsection
 
 @section('content')
+    <style>
+        .seccion-header {
+            background: linear-gradient(135deg, #1a3a6b 0%, #2156af 100%);
+            border-radius: 10px 10px 0 0;
+            padding: 12px 18px;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+        }
+        .seccion-header h3 {
+            color: #fff; font-size: 14px; font-weight: 700;
+            letter-spacing: .05em; text-transform: uppercase; margin: 0;
+        }
+        .card-info {
+            border: none; border-radius: 10px;
+            box-shadow: 0 2px 18px rgba(33,86,175,.13); margin-bottom: 20px;
+        }
+        .field-label {
+            font-size: 11px; font-weight: 700; color: #6b7a99;
+            text-transform: uppercase; letter-spacing: .06em;
+            margin-bottom: 5px; display: block;
+        }
+
+        .tabla-azul thead th {
+            background: #2f6bc9; color: #fff; font-size: 11px; font-weight: 700;
+            letter-spacing: .04em; text-transform: uppercase;
+            border-color: #2f6bc9; padding: 10px 12px; white-space: nowrap;
+        }
+        .tabla-azul tbody td { vertical-align: middle; font-size: 14px; padding: 9px 12px; }
+
+        .modal-azul { background: #2156af; }
+        .modal-azul .modal-title, .modal-azul .close { color: #fff; }
+
+        /* La columna Opciones mide lo que miden sus botones */
+        #tabla .columna-opciones { width: 1%; white-space: nowrap; }
+    </style>
+
 <div id="divcontenedor">
-
-    <section class="content-header">
-        <div class="row mb-2">
-            <div class="col-sm-6">
-                <button type="button" onclick="modalAgregar()" class="btn btn-dark btn-sm">
-                    <i class="fas fa-plus-square"></i>
-                    Nuevo Registro
-                </button>
-            </div>
-
-        </div>
-    </section>
 
     <section class="content">
         <div class="container-fluid">
-            <div class="card card-blue">
-                <div class="card-header">
-                    <h3 class="card-title">Listado</h3>
+            <div class="card card-info">
+                <div class="seccion-header">
+                    <h3><i class="fas fa-list mr-2"></i>Listado de Unidades</h3>
+                    <button type="button" onclick="modalAgregar()" class="btn btn-light btn-sm">
+                        <i class="fas fa-plus mr-1"></i> Nueva Unidad
+                    </button>
                 </div>
                 <div class="card-body">
                     <div class="row">
@@ -82,8 +83,8 @@
     <div class="modal fade" id="modalAgregar">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title">Nuevo</h4>
+                <div class="modal-header modal-azul">
+                    <h4 class="modal-title">Nueva Unidad</h4>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
@@ -106,7 +107,7 @@
                 </div>
                 <div class="modal-footer justify-content-between">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
-                    <button type="submit" class="btn btn-primary" onclick="nuevo()">Guardar</button>
+                    <button type="submit" class="btn btn-success" onclick="nuevo()">Guardar</button>
                 </div>
             </div>
         </div>
@@ -116,8 +117,8 @@
     <div class="modal fade" id="modalEditar">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title">Editar</h4>
+                <div class="modal-header modal-azul">
+                    <h4 class="modal-title">Editar Unidad</h4>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
@@ -145,7 +146,7 @@
                 </div>
                 <div class="modal-footer justify-content-between">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
-                    <button type="submit" class="btn btn-primary" onclick="editar()">Guardar</button>
+                    <button type="submit" class="btn btn-success" onclick="editar()">Guardar</button>
                 </div>
             </div>
         </div>
@@ -176,6 +177,7 @@
                         lengthChange: true,
                         searching: true,
                         ordering: true,
+                        columnDefs: [{ targets: -1, orderable: false, searchable: false }],
                         info: true,
                         autoWidth: false,
                         responsive: true,
@@ -286,6 +288,33 @@
                     closeLoading();
                     toastr.error('Información no encontrada');
                 });
+        }
+
+        function borrar(boton) {
+            var d = boton.dataset;
+            Swal.fire({
+                title: '¿Borrar unidad?',
+                text: 'Se borrará "' + d.nombre + '". Esta acción no se puede deshacer.',
+                type: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, borrar',
+                cancelButtonText: 'Cancelar'
+            }).then(function (result) {
+                if (!result.value) return;
+                openLoading();
+                axios.post(urlAdmin + '/admin/departamentos/borrar', { id: d.id })
+                    .then(function (response) {
+                        closeLoading();
+                        var r = response.data;
+                        if (r.success === 1) toastr.success('Borrada correctamente');
+                        else if (r.success === 3) toastr.warning(r.msg);
+                        else toastr.error(r.msg || 'Error al borrar');
+                        recargar();
+                    })
+                    .catch(function () { closeLoading(); toastr.error('Error al borrar'); });
+            });
         }
 
         function editar(){

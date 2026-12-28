@@ -5,16 +5,13 @@ namespace App\Http\Controllers\Sistema;
 use App\Http\Controllers\Controller;
 use App\Models\Entradas;
 use App\Models\EntradasDetalle;
-use App\Models\Herramientas;
-use App\Models\HistoHerramientaDescartada;
-use App\Models\HistorialEntradas;
-use App\Models\HistorialEntradasDeta;
 use App\Models\Materiales;
 use App\Models\ObjetoEspecifico;
 use App\Models\SalidasDetalle;
 use App\Models\TipoProyecto;
 use App\Models\UnidadMedida;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -30,105 +27,232 @@ class RepuestosController extends Controller
         $lObjetoEspecifico = ObjetoEspecifico::with('cuenta')
             ->orderBy('nombre', 'ASC')->get();
 
+        $totalMateriales = Materiales::count();
+
         return view('backend.admin.inventario.vistainventario',
-            compact('lUnidad', 'lObjetoEspecifico'));
+            compact('lUnidad', 'lObjetoEspecifico', 'totalMateriales'));
     }
 
     public function tablaMateriales()
     {
-        $filtro = request('filtro', 'todos'); // 'todos' | 'sin_objeto'
+        $lista = Materiales::with('objetoEspecifico')
+            ->orderBy('nombre', 'ASC')
+            ->get();
 
-        $query = Materiales::with('objetoEspecifico')
-            ->orderBy('nombre', 'ASC');
+        // Medidas: id => nombre
+        $medidas = UnidadMedida::pluck('nombre', 'id');
 
-        if ($filtro === 'sin_objeto') {
-            $query->whereNull('id_objespecifico');
-        }
+        // Entradas por material
+        $entradasPorMaterial = DB::table('entradas_detalle')
+            ->select('id_material', DB::raw('SUM(cantidad_inicial) as total'))
+            ->groupBy('id_material')
+            ->pluck('total', 'id_material');
 
-        $lista = $query->get();
+        // Cuántas líneas de entrada tiene cada material
+        $registrosPorMaterial = DB::table('entradas_detalle')
+            ->select('id_material', DB::raw('COUNT(*) as total'))
+            ->groupBy('id_material')
+            ->pluck('total', 'id_material');
+
+        // Salidas brutas por material
+        $salidasPorMaterial = DB::table('salidas_detalle as sd')
+            ->join('entradas_detalle as ed', 'ed.id', '=', 'sd.id_entrada_detalle')
+            ->select('ed.id_material', DB::raw('SUM(sd.cantidad_salida) as total'))
+            ->groupBy('ed.id_material')
+            ->pluck('total', 'ed.id_material');
+
+        // Reingresos por material
+        $reingresosPorMaterial = DB::table('salidas_detalle_reingreso as r')
+            ->join('salidas_detalle as sd', 'sd.id', '=', 'r.id_salida_detalle')
+            ->join('entradas_detalle as ed', 'ed.id', '=', 'sd.id_entrada_detalle')
+            ->select('ed.id_material', DB::raw('SUM(r.cantidad) as total'))
+            ->groupBy('ed.id_material')
+            ->pluck('total', 'ed.id_material');
 
         foreach ($lista as $item) {
-            $medida = '';
-            if ($dataUnidad = UnidadMedida::where('id', $item->id_medida)->first()) {
-                $medida = $dataUnidad->nombre;
-            }
-            $item->medida = $medida;
+            $item->medida = $medidas[$item->id_medida] ?? '';
 
-            $entradas = DB::table('entradas_detalle')
-                ->where('id_material', $item->id)
-                ->sum('cantidad_inicial');
+            $entradas   = (int) ($entradasPorMaterial[$item->id] ?? 0);
+            $reingresos = (int) ($reingresosPorMaterial[$item->id] ?? 0);
 
-            $salidas = DB::table('salidas_detalle as sd')
-                ->join('entradas_detalle as ed', 'ed.id', '=', 'sd.id_entrada_detalle')
-                ->where('ed.id_material', $item->id)
-                ->sum('sd.cantidad_salida');
+            // Salidas netas = salidas brutas - lo que volvió
+            $salidas = (int) ($salidasPorMaterial[$item->id] ?? 0) - $reingresos;
 
-            $item->total    = $entradas - $salidas;
-            $item->entradas = $entradas;
-            $item->salidas  = $salidas;
+            $item->entradas   = $entradas;
+            $item->salidas    = $salidas;
+            $item->reingresos = $reingresos; // por si quieres mostrarlo en la tabla
+            $item->total      = $entradas - $salidas;
+            $item->registros  = (int) ($registrosPorMaterial[$item->id] ?? 0);
+
+            // Solo se puede editar o borrar si nunca tuvo entradas (salidas, reservas
+            // y transferencias siempre dependen de una entrada)
+            $item->sin_entradas = !$entradasPorMaterial->has($item->id);
 
             // Relación ya cargada con with()
             $item->objeto_especifico = $item->objetoEspecifico;
         }
 
-        return view('backend.admin.inventario.tablainventario', compact('lista'));
+        $totalMateriales = $lista->count();
+
+        // Repetidos: mismo nombre, medida y marca (igual que valida errorMaterial)
+        $grupos = $lista->groupBy(fn ($m) => $this->claveMaterial($m))
+            ->filter(fn ($grupo) => $grupo->count() > 1);
+        foreach ($grupos->values() as $numero => $grupo) {
+            foreach ($grupo as $item) {
+                $item->grupo_repetido = $numero + 1;
+            }
+        }
+        $totalRepetidos = $grupos->count();
+
+        return view('backend.admin.inventario.tablainventario', compact('lista', 'totalMateriales', 'totalRepetidos'));
     }
 
     public function nuevoMaterial(Request $request)
     {
-        $validar = Validator::make($request->all(), [
-            'nombre'           => 'required',
-            'id_objespecifico' => 'required|exists:objeto_especifico,id',
-        ]);
-        if ($validar->fails()) { return ['success' => 0]; }
+        if ($error = $this->errorMaterial($request)) { return $error; }
 
         $dato = new Materiales();
-        $dato->nombre           = $request->nombre;
-        $dato->id_medida        = $request->unidad ?: null;
-        $dato->id_objespecifico = $request->id_objespecifico;
-        $dato->codigo           = $request->codigo;
 
-        return $dato->save() ? ['success' => 1] : ['success' => 2];
-    }
-
-    public function informacionMaterial(Request $request)
-    {
-        $validar = Validator::make($request->all(), ['id' => 'required']);
-        if ($validar->fails()) { return ['success' => 0]; }
-
-        if ($lista = Materiales::where('id', $request->id)->first()) {
-            $arrayUnidad         = UnidadMedida::orderBy('nombre', 'ASC')->get();
-            $arrayObjetoEspecifico = ObjetoEspecifico::with('cuenta.rubro')
-                ->orderBy('nombre', 'ASC')->get();
-
-            return [
-                'success'           => 1,
-                'material'          => $lista,
-                'unidad'            => $arrayUnidad,
-                'objeto_especifico' => $arrayObjetoEspecifico,
-            ];
-        }
-
-        return ['success' => 2];
+        return $this->guardarMaterial($dato, $request);
     }
 
     public function editarMaterial(Request $request)
     {
+        $dato = Materiales::find($request->integer('id'));
+        if (!$dato) { return ['success' => 2, 'msg' => 'Material no encontrado']; }
+
+        // La pantalla no ofrece editar los que ya tienen entradas; se valida también
+        // aquí por si se registró una con la página abierta
+        if (EntradasDetalle::where('id_material', $dato->id)->exists()) {
+            return [
+                'success' => 3,
+                'msg'     => 'Este material ya tiene entradas registradas y no puede editarse.',
+            ];
+        }
+
+        if ($error = $this->errorMaterial($request, $dato->id)) { return $error; }
+
+        return $this->guardarMaterial($dato, $request);
+    }
+
+    private function guardarMaterial(Materiales $dato, Request $request): array
+    {
+        $dato->nombre           = trim($request->nombre);
+        $dato->codigo           = trim((string) $request->codigo) ?: null;
+        $dato->id_medida        = $request->unidad;
+        $dato->id_objespecifico = $request->id_objespecifico;
+
+        return $dato->save() ? ['success' => 1] : ['success' => 2];
+    }
+
+    // Datos obligatorios y que no exista otro igual (mismo nombre, medida y marca)
+    private function errorMaterial(Request $request, ?int $idActual = null): ?array
+    {
         $validar = Validator::make($request->all(), [
-            'id'               => 'required',
-            'nombre'           => 'required',
+            'nombre'           => 'required|string|max:300',
+            'codigo'           => 'nullable|string|max:100',
+            'unidad'           => 'required|exists:unidadmedida,id',
             'id_objespecifico' => 'required|exists:objeto_especifico,id',
+        ], [
+            'nombre.required'           => 'Nombre es requerido',
+            'nombre.max'                => 'Nombre máximo 300 caracteres',
+            'codigo.max'                => 'Marca máximo 100 caracteres',
+            'unidad.required'           => 'Unidad de medida es requerida',
+            'unidad.exists'             => 'La unidad de medida ya no existe',
+            'id_objespecifico.required' => 'Objeto específico es requerido',
+            'id_objespecifico.exists'   => 'El objeto específico ya no existe',
         ]);
+
+        if ($validar->fails()) { return ['success' => 0, 'msg' => $validar->errors()->first()]; }
+
+        $repetido = Materiales::whereRaw('LOWER(TRIM(nombre)) = ?', [mb_strtolower(trim($request->nombre))])
+            ->whereRaw("LOWER(TRIM(COALESCE(codigo, ''))) = ?", [mb_strtolower(trim((string) $request->codigo))])
+            ->where('id_medida', $request->unidad)
+            ->when($idActual, fn ($q) => $q->where('id', '!=', $idActual))
+            ->first();
+
+        return $repetido
+            ? ['success' => 0, 'msg' => 'Ya existe ese material con la misma medida y marca (ID ' . $repetido->id . ')']
+            : null;
+    }
+
+    // Dos materiales con la misma clave son repetidos
+    private function claveMaterial(Materiales $m): string
+    {
+        return mb_strtolower(trim($m->nombre)) . '|' . $m->id_medida . '|' . mb_strtolower(trim((string) $m->codigo));
+    }
+
+    /**
+     * Junta materiales repetidos: las entradas de los que se quitan pasan al que se
+     * conserva. Salidas, reservas, reingresos y transferencias dependen de la entrada,
+     * así que la siguen sin cambios.
+     */
+    public function juntarMateriales(Request $request)
+    {
+        $validar = Validator::make($request->all(), [
+            'conservar' => 'required|integer',
+            'quitar'    => 'required|array|min:1|max:50',
+            'quitar.*'  => 'required|integer|distinct|different:conservar',
+        ]);
+        if ($validar->fails()) { return ['success' => 0, 'msg' => 'Elija el material que desea conservar']; }
+
+        $conservar = (int) $request->conservar;
+        $quitar    = array_map('intval', $request->quitar);
+
+        return DB::transaction(function () use ($conservar, $quitar) {
+            // Bloqueados en el mismo orden: nadie registra entradas con ellos mientras se juntan
+            $materiales = Materiales::whereIn('id', [$conservar, ...$quitar])
+                ->orderBy('id')->lockForUpdate()->get();
+
+            if ($materiales->count() !== count($quitar) + 1) {
+                return ['success' => 2, 'msg' => 'Alguno de los materiales ya no existe. Revise el listado de nuevo.'];
+            }
+            if ($materiales->map(fn ($m) => $this->claveMaterial($m))->unique()->count() !== 1) {
+                return ['success' => 2, 'msg' => 'Los materiales ya no son iguales en nombre, medida y marca.'];
+            }
+
+            $lineas = EntradasDetalle::whereIn('id_material', $quitar)->orderBy('id')->lockForUpdate()->get(['id', 'id_material']);
+
+            EntradasDetalle::whereIn('id', $lineas->pluck('id'))->update(['id_material' => $conservar]);
+            Materiales::whereIn('id', $quitar)->delete();
+
+            // Queda anotado qué se movió, por si alguna vez hay que revisarlo
+            Log::info('Materiales repetidos juntados', [
+                'usuario'   => Auth::id(),
+                'conservar' => $conservar,
+                'quitados'  => $materiales->where('id', '!=', $conservar)->map->getAttributes()->values()->all(),
+                'lineas'    => $lineas->groupBy('id_material')->map->pluck('id')->all(),
+            ]);
+
+            return ['success' => 1];
+        });
+    }
+
+    public function borrarMaterial(Request $request)
+    {
+        $validar = Validator::make($request->all(), ['id' => 'required|integer']);
         if ($validar->fails()) { return ['success' => 0]; }
 
-        Materiales::where('id', $request->id)->update([
-            'id_medida'        => $request->unidad ?: null,
-            'id_objespecifico' => $request->id_objespecifico,
-            'nombre'           => $request->nombre,
-            'codigo'           => $request->codigo,
-        ]);
+        $conRegistros = [
+            'success' => 3,
+            'msg'     => 'Este material ya tiene registros y no puede borrarse.',
+        ];
 
-        return ['success' => 1];
+        if (EntradasDetalle::where('id_material', $request->id)->exists()) {
+            return $conRegistros;
+        }
+
+        try {
+            $borrados = Materiales::where('id', $request->id)->delete();
+        } catch (QueryException $e) {
+            // 1451: la llave foránea lo impide (se registró una entrada justo antes de borrar)
+            if (($e->errorInfo[1] ?? null) === 1451) {
+                return $conRegistros;
+            }
+            throw $e;
+        }
+
+        return $borrados ? ['success' => 1] : ['success' => 2, 'msg' => 'Material no encontrado'];
     }
 
 
@@ -196,7 +320,7 @@ class RepuestosController extends Controller
     public function guardarEntrada(Request $request)
     {
         $rules = [
-            'fecha'     => 'required',
+            'fecha'     => 'required|date',
             'tipoproyecto' => 'required',
         ];
 
@@ -211,11 +335,16 @@ class RepuestosController extends Controller
             return ['success' => 2]; // proyecto cerrado o no existe
         }
 
+        // ── Validar el detalle (mismos límites que la pantalla) ──
+        $datosContenedor = json_decode((string) $request->contenedorArray, true);
+
+        if ($error = EntradasDetalle::errorEnFilas($datosContenedor)) {
+            return ['success' => 3, 'msg' => $error];
+        }
+
         DB::beginTransaction();
 
         try {
-            $datosContenedor = json_decode($request->contenedorArray, true);
-
             // ── Cabecera ──
             $registro = new Entradas();
             $registro->id_tipoproyecto = $request->tipoproyecto;
@@ -247,134 +376,6 @@ class RepuestosController extends Controller
         }
     }
 
-
-    public function proyectosPorMaterial(Request $request)
-    {
-        $idMaterial = $request->id;
-
-        // IDs de entradas_detalle de este material
-        $idsEntradasDetalle = EntradasDetalle::where('id_material', $idMaterial)
-            ->pluck('id');
-
-        // Entradas por proyecto
-        $entradas = EntradasDetalle::where('id_material', $idMaterial)
-            ->with('entrada.tipoproyecto')
-            ->get()
-            ->groupBy(fn($item) => $item->entrada->id_tipoproyecto)
-            ->map(function ($grupo) {
-
-                // Total de unidades que entraron al proyecto (real + transferencia)
-                $entradasTotal = $grupo->sum('cantidad_inicial');
-
-                // Solo las que son ingreso REAL (no transferencia) — cuentan al total general
-                $entradasReales = $grupo
-                    ->filter(fn($item) => ! $item->entrada->es_transferencia)
-                    ->sum('cantidad_inicial');
-
-                return [
-                    'proyecto'        => $grupo->first()->entrada->tipoproyecto->nombre ?? '—',
-                    'entradas'        => $entradasTotal,
-                    'entradas_reales' => $entradasReales,
-                ];
-            });
-
-        // Salidas por proyecto usando whereIn
-        $salidas = SalidasDetalle::whereIn('id_entrada_detalle', $idsEntradasDetalle)
-            ->with('salida.tipoproyecto')
-            ->get()
-            ->groupBy(fn($item) => $item->salida->id_tipoproyecto)
-            ->map(fn($grupo) => $grupo->sum('cantidad_salida'));
-
-        // Combinar
-        $proyectos = $entradas->map(function ($dato, $idProyecto) use ($salidas) {
-            $sal = $salidas[$idProyecto] ?? 0;
-            return [
-                'proyecto'        => $dato['proyecto'],
-                'entradas'        => $dato['entradas'],
-                'entradas_reales' => $dato['entradas_reales'],
-                'salidas'         => $sal,
-                'disponible'      => $dato['entradas'] - $sal,
-            ];
-        })
-            ->filter(fn($p) => $p['disponible'] != 0)  // ← solo los que tienen disponible
-            ->values();
-
-        // ── Totales ───────────────────────────────────────────────
-        // El total general usa SOLO las entradas reales (el material físico
-        // que de verdad ingresó). Las transferencias no suman: es el mismo
-        // material moviéndose entre proyectos.
-        $totalEntradas   = $proyectos->sum('entradas_reales');
-        $totalSalidas    = $proyectos->sum('salidas');
-
-        // Salidas por transferencia (las que salieron hacia otro proyecto)
-        // no son consumo real, así que el disponible global es entradas
-        // reales menos las salidas que NO son transferencia.
-        $salidasReales = SalidasDetalle::whereIn('id_entrada_detalle', $idsEntradasDetalle)
-            ->whereHas('salida', fn($q) => $q->where('es_transferencia', 0))
-            ->get()
-            ->sum('cantidad_salida');
-
-        $totalDisponible = $totalEntradas - $salidasReales;
-
-        return response()->json([
-            'success'   => 1,
-            'proyectos' => $proyectos,
-            'totales'   => [
-                'entradas'   => $totalEntradas,
-                'salidas'    => $totalSalidas,
-                'disponible' => $totalDisponible,
-            ],
-        ]);
-    }
-
-
-
-
-
-    //*******************************************
-
-    public function vistaDetalleMaterial($id){
-
-        $infomaterial = Materiales::where('id', $id)->first();
-        $medida = '';
-        if($infoMedida = UnidadMedida::where('id', $infomaterial->id_medida)->first()){
-            $medida = $infoMedida->nombre;
-        }
-
-        return view('backend.admin.inventario.detalle.vistadetalle', compact('id', 'infomaterial', 'medida'));
-    }
-
-
-    public function tablaDetalleMaterial($id){
-
-        // SOLO HABRA 1 MATERIAL POR CADA PROYECTO
-        $arrayEntradas =  Entradas::where('id_material', $id)->get();
-
-        $pilaArrayEntrada = array();
-
-
-        foreach ($arrayEntradas as $data){
-
-            // VERIFICAR QUE LA CANTIDAD SEA MAYOR A 0 PARA PODER
-            // MOSTRARLO
-            if($data->cantidad > 0){
-                array_push($pilaArrayEntrada, $data->id);
-            }
-        }
-
-        $lista = Entradas::whereIn('id', $pilaArrayEntrada)
-            ->orderBy('id_tipoproyecto', 'ASC')
-            ->get();
-
-        foreach ($lista as $info){
-            // OBTENER NOMBRE DE PROYECTO
-
-            $infoProyecto = TipoProyecto::where('id', $info->id_tipoproyecto)->first();
-            $info->nombrepro = $infoProyecto->nombre;
-        }
-
-        return view('backend.admin.inventario.detalle.tabladetallematerial', compact('lista'));
-    }
 
 
 

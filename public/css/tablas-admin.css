@@ -1,0 +1,99 @@
+/* Estilo común de las pantallas de listas del panel (Roles, Todos los permisos, ...) */
+
+.encabezado-admin h1 { font-weight: 600; }
+.encabezado-admin p { font-size: .95rem; }
+
+.tarjeta-admin { border: 0; border-radius: .6rem; box-shadow: 0 1px 3px rgba(16, 24, 40, .08), 0 1px 2px rgba(16, 24, 40, .04); }
+.tarjeta-admin .card-header { background: #fff; border-bottom: 1px solid #eef0f3; padding: 1rem 1.25rem; }
+.tarjeta-admin .card-title { font-weight: 600; font-size: 1.05rem; }
+.tarjeta-admin .card-body { padding: 1rem 1.25rem 1.25rem; }
+
+.tabla-admin.table-bordered { border: 1px solid #dee2e6 !important; }
+.tabla-admin thead th { color: #212529; font-weight: 600; border-bottom-width: 2px; }
+.tabla-admin td, .tabla-admin th { vertical-align: middle; padding: .8rem .75rem; }
+
+/* Celda con ícono en círculo + nombre */
+.tabla-admin .celda-icono { display: flex; align-items: center; }
+.tabla-admin .icono-circulo { flex: 0 0 32px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-right: .6rem; border-radius: 50%; background: #e0e7ff; color: #4f5bff; font-size: .85rem; }
+.tabla-admin .icono-circulo.ambar { background: #fef3c7; color: #b45309; }
+.tabla-admin .celda-nombre { font-weight: 600; }
+.tabla-admin .celda-nombre.capital { text-transform: capitalize; }
+.tabla-admin .celda-codigo { font-weight: 500; color: #1f2937; white-space: nowrap; }
+
+/* Globito con ícono y número */
+.tabla-admin .conteo { font-size: .85rem; font-weight: 500; padding: .35em .75em; background: #fff; color: #374151; border: 1px solid #dee2e6; }
+
+/* Botones de la columna Opciones, más pequeños */
+.tabla-admin .btn-tabla { padding: .1rem .4rem; font-size: .72rem; line-height: 1.4; border-radius: .2rem; }
+.tabla-admin .btn-tabla i { font-size: .65rem; }
+
+/* Controles de DataTables */
+.dataTables_wrapper .dataTables_length select { width: auto; display: inline-block; }
+.dataTables_wrapper .dataTables_filter input { width: 220px; display: inline-block; margin-left: .4rem; }
+.dataTables_wrapper .dataTables_info { padding-top: 1rem; color: #6b7280; font-size: .9rem; }
+.dataTables_wrapper .dataTables_paginate { padding-top: .75rem; }
+
+/* Botones del encabezado (Lista de permisos, Nuevo rol, ...) más pequeños */
+.encabezado-admin .btn { padding: .25rem .65rem; font-size: .82rem; line-height: 1.5; border-radius: .25rem; }
+.encabezado-admin .btn i { font-size: .75rem; }
+
+/* Paginación más pequeña */
+.dataTables_wrapper .dataTables_paginate .page-link { padding: .25rem .55rem; font-size: .8rem; line-height: 1.4; }
+
+/* Iniciales del usuario dentro del círculo */
+.tabla-admin .icono-circulo.iniciales { font-size: .75rem; font-weight: 700; letter-spacing: .02em; }
+.tabla-admin .conteo.capital { text-transform: capitalize; }
+
+/* Filtro extra junto al buscador de DataTables */
+.filtro-tabla { width: auto; display: inline-block; }
+
+/* Candado: el registro no se puede eliminar */
+.tabla-admin .bloqueado { color: #9ca3af; border: 1px solid #e5e7eb; background: #f9fafb; cursor: help; }
+
+/* Lista de proyectos */
+.tabla-admin .icono-circulo.gris { background: #f3f4f6; color: #6b7280; }
+.tabla-admin .celda-proyecto { font-weight: 500; line-height: 1.35; }
+.tabla-admin .estado { font-size: .8rem; font-weight: 600; padding: .4em .8em; }
+.tabla-admin .estado.vigente { background: #dcfce7; color: #166534; }
+.tabla-admin .estado.cerrado { background: #f3f4f6; color: #4b5563; }
+
+/* Filtro por estado en el encabezado de la tarjeta */
+.filtro-estado { display: inline-flex; flex-wrap: wrap; margin-left: auto; padding: 3px; border-radius: .5rem; background: #f3f4f6; }
+.filtro-estado button { border: 0; background: transparent; color: #4b5563; font-size: .85rem; font-weight: 500; padding: .3rem .75rem; border-radius: .4rem; }
+.filtro-estado button:hover { color: #111827; }
+.filtro-estado button.activo { background: #fff; color: #007bff; box-shadow: 0 1px 2px rgba(16, 24, 40, .15); }
+.filtro-estado .total { margin-left: .25rem; font-size: .75rem; opacity: .75; }
+/* Columnas fijas: el nombre del proyecto ocupa todo el espacio restante */
+.tabla-admin.tabla-proyectos { table-layout: fixed; min-width: 600px; }
+.tabla-admin.tabla-proyectos th, .tabla-admin.tabla-proyectos td { box-sizing: border-box; }
+
+/* AdminLTE agrega un elemento invisible al final que descuadra los encabezados flexibles */
+.card-header.d-flex::after { display: none; }
+
+/* Reservas pendientes */
+.conteo-reservas { background: #e0e7ff; color: #4f5bff; font-weight: 600; }
+.tabla-admin.tabla-reservas { table-layout: fixed; min-width: 960px; font-size: .92rem; }
+.tabla-reservas td, .tabla-reservas th { box-sizing: border-box; overflow-wrap: anywhere; }
+.tabla-admin.tabla-reservas td { padding: .55rem .75rem; }
+.tabla-reservas .grupo-header td { background: #f3f6fc; border-top: 2px solid #d5def0; }
+.tabla-reservas .grupo-nombre { font-weight: 600; line-height: 1.35; }
+.tabla-reservas .grupo-resultado { color: #007bff; font-weight: 600; }
+.tabla-reservas .btn-plegar { border: 0; background: transparent; color: #6b7280; padding: 0 .6rem 0 0; }
+.tabla-reservas .celda-motivo { font-size: .82rem; color: #4b5563; }
+.tabla-reservas .seleccionada td { background: #f0f7ff; }
+.tabla-reservas .fila-quitar.seleccionada td { background: #fff4f4; }
+.barra-seleccion { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1.25rem; background: #fff; border-top: 1px solid #e5e7eb; border-radius: 0 0 .6rem .6rem; box-shadow: 0 -2px 8px rgba(16, 24, 40, .06); }
+.barra-seleccion > div { flex: 1 1 260px; }
+#modalActa .titulo-seccion { font-size: 1rem; font-weight: 600; margin: .5rem 0 1rem; padding-top: 1rem; border-top: 1px solid #eef0f3; }
+
+/* Encabezados azules (Reservas pendientes) */
+.tarjeta-azul .card-header, #modalActa .modal-header { background: linear-gradient(135deg, #1a3a6b 0%, #2156af 100%); color: #fff; border-bottom: 0; }
+.tarjeta-azul .card-header { padding: .75rem 1.15rem; border-radius: .6rem .6rem 0 0; }
+.tarjeta-azul .card-title { font-size: .9rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.tarjeta-azul .form-group label { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #5b6a8a; }
+.tarjeta-azul .conteo-reservas { background: rgba(255, 255, 255, .2); color: #fff; }
+.tarjeta-azul .tabla-reservas thead th { background: #2f6bc9; color: #fff; border-color: #2f6bc9; }
+.tarjeta-azul .tabla-reservas .grupo-header td { background: #eaf0fb; border-top-color: #2156af; }
+.tarjeta-azul .tabla-reservas .grupo-nombre { color: #1a3a6b; font-weight: 700; }
+.tarjeta-azul .tabla-reservas .btn-plegar, .tarjeta-azul .tabla-reservas .grupo-resultado { color: #2156af; }
+#modalActa .modal-header .close { color: #fff; text-shadow: none; opacity: .9; }

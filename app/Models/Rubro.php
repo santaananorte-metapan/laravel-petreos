@@ -12,10 +12,8 @@ class Rubro extends Model
     public $timestamps = false;
     protected $fillable = ['codigo', 'nombre'];
 
-
     public function cuentas()
     {
         return $this->hasMany(Cuenta::class, 'id_rubro');
     }
-
 }

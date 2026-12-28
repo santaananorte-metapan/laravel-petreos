@@ -19,29 +19,7 @@
 
 
 
-    <li class="nav-item dropdown">
-        <a href="#" class="nav-link" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
-            <i class="fas fa-cogs"></i>
-            <span class="d-none d-md-inline">{{ Auth::guard('admin')->user()->nombre }}</span>
-        </a>
-
-
-
-        <div class="dropdown-menu dropdown-menu-right">
-            <a href="{{ route('admin.perfil') }}" class="dropdown-item">
-                <i class="fas fa-user mr-2"></i> Editar Perfil
-            </a>
-
-            <div class="dropdown-divider"></div>
-
-            <form action="{{ route('admin.logout') }}" method="POST">
-                @csrf
-                <button type="submit" class="dropdown-item">
-                    <i class="fas fa-sign-out-alt mr-2"></i> Cerrar Sesión
-                </button>
-            </form>
-        </div>
-    </li>
+    @include('backend.nombreusuario')
 @endsection
 
 @section('content')
@@ -63,12 +41,12 @@
 
                                 <div class="form-group">
                                     <label>Nueva Contraseña</label>
-                                    <input type="text" maxlength="16" class="form-control" id="password" placeholder="Contraseña">
+                                    <input type="text" maxlength="16" autocomplete="off" class="form-control" id="password" placeholder="Contraseña">
                                 </div>
 
                                 <div class="form-group">
                                     <label>Repetir Contraseña</label>
-                                    <input type="text" maxlength="16" class="form-control" id="password1" placeholder="Contraseña">
+                                    <input type="text" maxlength="16" autocomplete="off" class="form-control" id="password1" placeholder="Contraseña">
                                 </div>
 
                             </div>
@@ -79,6 +57,27 @@
                         </form>
                     </div>
 
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card card-gray-dark">
+                        <div class="card-header">
+                            <h3 class="card-title">Correo de recuperación</h3>
+                        </div>
+                        <form onsubmit="event.preventDefault(); guardarCorreo();" novalidate>
+                            <div class="card-body">
+                                <div class="form-group">
+                                    <label for="email">Correo</label>
+                                    <input type="email" maxlength="150" class="form-control" id="email" value="{{ $usuario->email }}" placeholder="nombre@dominio.com" autocomplete="off">
+                                    <small class="text-muted">Sin correo no podrá recuperar su contraseña si la olvida.</small>
+                                </div>
+                            </div>
+
+                            <div class="card-footer" style="float: right;">
+                                <button type="submit" class="btn btn-success">Guardar correo</button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
 
             </div>
@@ -98,6 +97,36 @@
         function abrirModalAgregar(){
             document.getElementById("formulario-nuevo").reset();
             $('#modalAgregar').modal('show');
+        }
+
+        function guardarCorreo(){
+            var email = document.getElementById('email').value.trim();
+
+            if(email !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+                toastr.error('Correo no válido, ejemplo: nombre@dominio.com');
+                return;
+            }
+
+            openLoading();
+            axios.post(urlAdmin+'/admin/editar-perfil/correo', { email: email })
+                .then((response) => {
+                    closeLoading();
+
+                    if (response.data.success === 1) {
+                        toastr.success(email ? 'Correo guardado' : 'Correo quitado');
+                        document.getElementById('email').value = response.data.email;
+                    }
+                    else if (response.data.success === 2) {
+                        toastr.error('Ese correo ya está registrado en otro usuario');
+                    }
+                    else {
+                        toastr.error('Correo no válido');
+                    }
+                })
+                .catch((error) => {
+                    closeLoading();
+                    toastr.error('No se pudo guardar el correo');
+                });
         }
 
         function actualizar(){

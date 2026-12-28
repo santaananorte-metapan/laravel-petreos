@@ -1,0 +1,6 @@
+@extends('errors.layout')
+@section('codigo', '400')
+@section('titulo', 'Solicitud incorrecta')
+@section('mensaje', $exception->getMessage() ?: 'Los datos enviados no son correctos. Regrese e intente de nuevo.')
+@section('icono', 'fa-exclamation-circle')
+@section('color', '#d97706') @section('fondo', '#fef3c7')

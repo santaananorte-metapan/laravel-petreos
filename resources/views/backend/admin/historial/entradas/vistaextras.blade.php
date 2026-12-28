@@ -1,6 +1,6 @@
 @extends('adminlte::page')
 
-@section('title', 'Agregar Extras — Entrada #{{ $entrada->id }}')
+@section('title', 'Agregar Extras — Entrada #' . $entrada->id)
 
 @section('content_header')
     <h1>Agregar Extras a Entrada</h1>
@@ -11,26 +11,7 @@
 
 @section('content_top_nav_right')
     <link href="{{ asset('css/toastr.min.css') }}" type="text/css" rel="stylesheet"/>
-    <li class="nav-item dropdown">
-        <a href="#" class="nav-link" data-toggle="dropdown">
-            <i class="fas fa-cogs"></i>
-            <span class="d-none d-md-inline">{{ Auth::guard('admin')->user()->nombre }}</span>
-        </a>
-        <div class="dropdown-menu dropdown-menu-right">
-            <a href="{{ route('admin.perfil') }}" class="dropdown-item">
-                <i class="fas fa-user mr-2"></i> Editar Perfil
-            </a>
-        </div>
-    </li>
-    <li class="nav-item">
-        <form action="{{ route('admin.logout') }}" method="POST" class="d-inline">
-            @csrf
-            <button type="submit" class="nav-link btn btn-link border-0 bg-transparent">
-                <i class="fas fa-sign-out-alt"></i>
-                <span class="d-none d-md-inline">Cerrar Sesión</span>
-            </button>
-        </form>
-    </li>
+    @include('backend.nombreusuario')
 @endsection
 
 @section('content')
@@ -230,11 +211,18 @@
         $(document).ready(function () {
             $(document).click(function () { $(".droplista").hide(); });
 
+            // Al cambiar el texto hay que volver a elegir de la lista
+            $('#repuesto').on('input', function () { $(this).attr('data-info', 0); });
+
             // Calcular subtotal en tiempo real dentro del modal
             $('#cantidad, #precio-producto').on('input', function () {
                 calcularPreviewSubtotal();
             });
         });
+
+        function escapar(texto) {
+            return $('<div>').text(texto).html().replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
 
         function calcularPreviewSubtotal() {
             var cantidad = parseFloat(document.getElementById('cantidad').value) || 0;
@@ -269,14 +257,14 @@
             var precio      = document.getElementById('precio-producto').value;
 
             var reglaEntero  = /^[0-9]\d*$/;
-            var reglaDecimal = /^([0-9]+\.?[0-9]{0,10})$/;
+            var reglaDecimal = /^(\d{1,6}(\.\d{0,4})?|\.\d{1,4})$/;
 
             if (repuesto.dataset.info == 0) { toastr.error('Material es requerido'); return; }
             if (cantidad === '')            { toastr.error('Cantidad es requerida'); return; }
             if (!cantidad.match(reglaEntero)) { toastr.error('Cantidad debe ser entero'); return; }
             if (cantidad <= 0)              { toastr.error('Cantidad debe ser mayor a 0'); return; }
             if (precio === '')              { toastr.error('Precio es requerido'); return; }
-            if (!precio.match(reglaDecimal)){ toastr.error('Precio inválido'); return; }
+            if (!precio.match(reglaDecimal)){ toastr.error('Precio debe ser menor que 1 millón y tener máximo 4 decimales'); return; }
             if (precio < 0)                 { toastr.error('Precio no puede ser negativo'); return; }
 
             var subtotal = (parseFloat(cantidad) * parseFloat(precio)).toFixed(4);
@@ -284,9 +272,9 @@
 
             var markup = `<tr>
                 <td><p id="fila${nFilas}" class="form-control" style="max-width:65px">${nFilas}</p></td>
-                <td><input name="descripcionArray[]" disabled data-info="${repuesto.dataset.info}" value="${nomRepuesto}" class="form-control" type="text"></td>
+                <td><input name="descripcionArray[]" disabled data-info="${repuesto.dataset.info}" value="${escapar(nomRepuesto)}" class="form-control" type="text"></td>
                 <td><input name="cantidadArray[]" disabled value="${cantidad}" class="form-control" type="number"></td>
-                <td><input name="codigoArray[]" disabled value="${codigo}" class="form-control" type="text"></td>
+                <td><input name="codigoArray[]" disabled value="${escapar(codigo)}" class="form-control" type="text"></td>
                 <td><input name="arrayPrecio[]" data-precio="${precio}" disabled value="$${precio}" class="form-control" type="text"></td>
                 <td><input name="arraySubtotal[]" data-subtotal="${subtotal}" disabled value="$${subtotal}" class="form-control font-weight-bold text-success" type="text"></td>
                 <td><button type="button" class="btn btn-danger btn-block" onclick="borrarFila(this)">Borrar</button></td>
@@ -309,12 +297,10 @@
         }
 
         function setearFila() {
-            var table = document.getElementById('matriz');
-            var conteo = 0;
-            for (var r = 1; r < table.rows.length; r++) {
-                conteo++;
-                table.rows[r].cells[0].children[0].innerHTML = conteo;
-            }
+            // Solo el cuerpo: la fila del total no lleva número
+            $('#matriz > tbody > tr').each(function (i) {
+                $(this).find('td:first p').text(i + 1);
+            });
         }
 
         function buscarMaterial(e) {
@@ -349,7 +335,7 @@
             Swal.fire({
                 title: '¿Guardar materiales extras?',
                 text: 'Se agregarán a la entrada #' + ID_ENTRADA,
-                type: 'question',
+                icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#28a745',
                 cancelButtonColor: '#d33',
@@ -387,13 +373,13 @@
                 .then((response) => {
                     closeLoading();
                     if (response.data.success === 1) {
-                        toastr.success(response.data.mensaje);
+                        toastr.error(response.data.mensaje);
                     } else if (response.data.success === 2) {
                         toastr.success('Materiales agregados correctamente');
                         $("#matriz tbody tr").remove();
                         recalcularTotal();
                     } else {
-                        toastr.error('Error al guardar');
+                        toastr.error(response.data.mensaje || 'Error al guardar');
                     }
                 })
                 .catch(() => {
