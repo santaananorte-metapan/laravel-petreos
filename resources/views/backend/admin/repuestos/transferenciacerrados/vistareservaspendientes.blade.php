@@ -23,6 +23,12 @@
 
 @section('css')
     <link href="{{ asset('css/tablas-admin.css') }}?v={{ filemtime(public_path('css/tablas-admin.css')) }}" rel="stylesheet">
+    <style>
+        /* Los nombres de proyecto son largos: lista más ancha que la columna, alineada a su derecha */
+        @media (min-width: 992px) {
+            .select2-container--open .select2-dropdown.lista-proyectos { width: 620px !important; left: auto; right: 0; }
+        }
+    </style>
 @stop
 
 @section('content')
@@ -211,6 +217,12 @@
                 language: { noResults: function () { return 'No encontrado'; } }
             });
 
+            // Escribir directamente al abrir un select con buscador
+            $(document).on('select2:open', function () {
+                var campo = document.querySelector('.select2-container--open .select2-search__field');
+                if (campo) campo.focus();
+            });
+
             $('#buscar').on('input', buscar);
             $('#chkTodos').on('change', function () {
                 // Solo los proyectos visibles, por si hay una búsqueda activa
@@ -244,8 +256,8 @@
                 })
                 .on('change', '.grupo-tipo', function () {
                     var gid = gidDe(this), tipo = this.value;
-                    var proyecto = cabecera(gid).find('.grupo-proyecto').toggle(tipo === 'proyecto').val('');
-                    filas(gid).each(function () { cambiarDestino($(this), tipo, proyecto.val()); });
+                    ponerProyecto(cabecera(gid).find('.grupo-proyecto'), tipo === 'proyecto', '');
+                    filas(gid).each(function () { cambiarDestino($(this), tipo, ''); });
                     if (tipo) {
                         filas(gid).find('.chk-reserva').prop('checked', true);
                         cabecera(gid).find('.chk-grupo').prop('checked', true);
@@ -388,9 +400,26 @@
         }
 
         // ── Destinos y selección ──────────────────────────────────
+        // Muestra u oculta el select de proyecto; el buscador se crea la primera vez que se muestra
+        function ponerProyecto(select, mostrar, proyecto) {
+            if (mostrar && !select.hasClass('select2-hidden-accessible')) {
+                select.show().select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    selectionCssClass: 'select2--small',
+                    dropdownCssClass: 'lista-proyectos',
+                    language: { noResults: function () { return 'Proyecto no encontrado'; } }
+                });
+                select.next('.select2-container').addClass('mt-1');
+            }
+            // change.select2 solo refresca el texto visible, sin disparar los eventos de la tabla
+            select.val(mostrar ? (proyecto || '') : '').trigger('change.select2');
+            select.next('.select2-container').toggle(mostrar);
+        }
+
         function cambiarDestino(fila, tipo, proyecto) {
             fila.find('.select-tipo').val(tipo).removeClass('is-invalid');
-            fila.find('.select-proyecto').toggle(tipo === 'proyecto').val(tipo === 'proyecto' ? (proyecto || '') : '').removeClass('is-invalid');
+            ponerProyecto(fila.find('.select-proyecto').removeClass('is-invalid'), tipo === 'proyecto', proyecto);
             fila.toggleClass('fila-quitar', tipo === 'liberar');
         }
 
