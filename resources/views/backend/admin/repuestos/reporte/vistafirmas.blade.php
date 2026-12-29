@@ -2,6 +2,8 @@
 
 @section('title', 'Firmas de los reportes')
 
+@include('backend.urlglobal')
+
 @section('content_top_nav_right')
     <link href="{{ asset('css/toastr.min.css') }}" type="text/css" rel="stylesheet" />
     <link href="{{ asset('css/select2.min.css') }}" type="text/css" rel="stylesheet">
