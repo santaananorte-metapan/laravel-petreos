@@ -66,7 +66,7 @@
                     <div class="card-body">
                         <label class="field-label" for="select-proyecto">Proyecto <span class="text-danger">*</span></label>
                         <select id="select-proyecto" class="form-control" style="width: 100%">
-                            <option value="" selected disabled>Seleccionar Proyecto</option>
+                            <option value="" selected disabled>{{ $proyectos->isEmpty() ? 'No hay proyectos con material por reingresar' : 'Seleccionar Proyecto' }}</option>
                             @foreach($proyectos as $p)
                                 <option value="{{ $p->id }}">{{ $p->nombre }}</option>
                             @endforeach

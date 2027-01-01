@@ -26,9 +26,20 @@ class ReingresoController extends Controller
 
     public function index()
     {
-        $proyectos = DB::table('tipoproyecto')
-            ->where('transferido', 0)
-            ->orderBy('nombre')
+        // Solo proyectos abiertos con al menos una salida pendiente de reingresar
+        $proyectos = DB::table('tipoproyecto as tp')
+            ->where('tp.transferido', 0)
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('salidas_detalle as sd')
+                    ->join('salidas as s', 's.id', '=', 'sd.id_salida')
+                    ->whereColumn('s.id_tipoproyecto', 'tp.id')
+                    ->where('s.es_transferencia', 0)
+                    ->whereRaw('sd.cantidad_salida > (SELECT COALESCE(SUM(r.cantidad), 0)
+                                FROM salidas_detalle_reingreso r
+                                WHERE r.id_salida_detalle = sd.id)');
+            })
+            ->orderBy('tp.nombre')
             ->get();
 
         return view('backend.admin.repuestos.reingreso.vistareingreso', compact('proyectos'));
