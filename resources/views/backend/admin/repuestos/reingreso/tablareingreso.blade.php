@@ -22,13 +22,13 @@
             <tbody>
             @foreach($lista as $fila)
                 <tr>
-                    <td class="text-nowrap">{{ $fila->fecha }}</td>
+                    <td class="text-nowrap" data-order="{{ $fila->fecha_iso }}">{{ $fila->fecha }}</td>
                     <td>{{ $fila->id_salida }}</td>
                     <td class="celda-material">{{ $fila->material }}</td>
                     <td>{{ $fila->medida }}</td>
-                    <td class="text-right">{{ number_format($fila->cantidad_salida) }}</td>
-                    <td class="text-right">{{ number_format($fila->reingresado) }}</td>
-                    <td class="text-right font-weight-bold">{{ number_format($fila->pendiente) }}</td>
+                    <td class="text-right" data-order="{{ $fila->cantidad_salida }}">{{ number_format($fila->cantidad_salida) }}</td>
+                    <td class="text-right" data-order="{{ $fila->reingresado }}">{{ number_format($fila->reingresado) }}</td>
+                    <td class="text-right font-weight-bold" data-order="{{ $fila->pendiente }}">{{ number_format($fila->pendiente) }}</td>
                     <td>{{ $fila->descripcion }}</td>
                     <td class="text-center text-nowrap">
                         @if($fila->pendiente > 0)

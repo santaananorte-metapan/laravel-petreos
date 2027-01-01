@@ -50,6 +50,7 @@
             letter-spacing: .04em; text-transform: uppercase;
             border-color: #2f6bc9; padding: 10px 12px; white-space: nowrap;
         }
+        #tabla thead th:not(.sorting_disabled) { padding-right: 30px; } /* espacio para las flechas de orden */
         #tabla tbody td { vertical-align: middle; font-size: 14px; padding: 9px 12px; }
         #tabla tbody td.celda-material { font-weight: 600; }
     </style>
@@ -171,7 +172,7 @@
         });
 
         // ── Tabla de salidas ──────────────────────────────────────
-        // "previo" conserva la búsqueda y la página al recargar después de guardar
+        // "previo" conserva la búsqueda, el orden y la página al recargar después de guardar
         function cargarTabla(previo) {
             var numero = ++numeroCarga;
 
@@ -196,7 +197,8 @@
 
         function iniciarTabla(previo) {
             var tabla = $('#tabla').DataTable({
-                ordering: false,
+                order: [], // al abrir se respeta el orden del servidor: lo más reciente primero
+                columnDefs: [{ targets: -1, orderable: false }],
                 autoWidth: false,
                 responsive: false,
                 pagingType: 'full_numbers',
@@ -216,7 +218,7 @@
                     "<'row align-items-center'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>"
             });
 
-            if (previo) tabla.page.len(previo.largo).search(previo.busqueda);
+            if (previo) tabla.page.len(previo.largo).search(previo.busqueda).order(previo.orden);
             filtrarPendientes();
             if (previo) tabla.page(Math.min(previo.pagina, Math.max(tabla.page.info().pages - 1, 0))).draw('page');
         }
@@ -242,7 +244,7 @@
 
         function recargar() {
             var tabla = $('#tabla').DataTable();
-            cargarTabla({ busqueda: tabla.search(), pagina: tabla.page(), largo: tabla.page.len() });
+            cargarTabla({ busqueda: tabla.search(), pagina: tabla.page(), largo: tabla.page.len(), orden: tabla.order() });
         }
 
         // ── Registrar reingreso ───────────────────────────────────
