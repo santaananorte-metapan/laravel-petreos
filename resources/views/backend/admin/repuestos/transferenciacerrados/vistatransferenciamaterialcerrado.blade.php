@@ -82,6 +82,7 @@
         }
         .btn-form-solicitud:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(253,126,20,.45); color: #fff; }
         .badge-reservado { background: #6f42c1; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 4px; }
+        .badge-existencias { display: inline-block; background: #1e7e34; color: #fff; font-size: 11px; font-weight: 700; line-height: 1.5; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
         .tr-reservado { background: #faf5ff !important; }
         .tr-en-detalle { background: #eef6ff !important; }
         /* AdminLTE agrega un elemento invisible al final que dejaba los botones al centro */
@@ -102,9 +103,9 @@
                             <div class="col-12">
                                 <label class="field-label"><i class="fas fa-lock mr-1"></i>Proyecto Cerrado</label>
                                 <select class="form-control" id="select-proyecto">
-                                    <option value="0" selected disabled>Seleccionar Proyecto Cerrado…</option>
+                                    <option value="0" selected disabled>{{ $proyectosCerrados->isEmpty() ? 'Ningún proyecto cerrado tiene material disponible' : 'Seleccionar Proyecto Cerrado…' }}</option>
                                     @foreach($proyectosCerrados as $item)
-                                        <option value="{{ $item->id }}">{{ $item->nombre }}</option>
+                                        <option value="{{ $item->id }}" data-materiales="{{ $item->materiales_libres }}">{{ $item->nombre }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -720,6 +721,8 @@
 
             $('#select-proyecto').select2({
                 theme: "bootstrap-5",
+                templateResult: proyectoConExistencias,
+                templateSelection: proyectoConExistencias,
                 language: { noResults: function () { return "Búsqueda no encontrada"; } }
             });
             $('#select-proyecto-destino').select2({
@@ -751,6 +754,15 @@
                 if (val && val !== '0') cargarMaterialesProyecto();
             });
         });
+
+        // Nombre del proyecto con los materiales que le quedan por retirar
+        function proyectoConExistencias(opcion) {
+            var d = opcion.element ? opcion.element.dataset : {};
+            if (d.materiales === undefined) return opcion.text;
+
+            var texto = d.materiales + (d.materiales === '1' ? ' material' : ' materiales');
+            return $('<span>').append($('<span>').text(opcion.text), ' ', $('<span class="badge-existencias">').text(texto));
+        }
 
         function ocultarPasos() {
             $('#seccionDestino, #seccionMateriales, #seccionDetalle').hide();

@@ -112,4 +112,15 @@ class TransferenciaCerradosTest extends TestCase
         $this->mover('otro', [[1, '1']])->assertJson(['success' => 0]);
         $this->assertNadaGuardado();
     }
+
+    public function test_la_lista_solo_trae_proyectos_con_material(): void
+    {
+        $materiales = fn () => $this->get('/admin/transferencia/material/proyectoscerrados')->assertOk()
+            ->viewData('proyectosCerrados')->pluck('materiales_libres', 'id');
+
+        $id = DB::table('entradas')->where('id', DB::table('entradas_detalle')->where('id', 1)->value('id_entradas'))->value('id_tipoproyecto');
+        $this->assertSame(1, $materiales()[$id]);
+        $this->mover('general', [[1, '10']])->assertJson(['success' => 10]);
+        $this->assertFalse($materiales()->has($id));
+    }
 }

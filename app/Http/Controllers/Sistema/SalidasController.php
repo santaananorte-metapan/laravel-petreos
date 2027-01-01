@@ -595,7 +595,18 @@ class SalidasController extends Controller
 
     public function indexTransferenciasDeProyectosCerrados()
     {
-        $proyectosCerrados = TipoProyecto::where('transferido', 1)->orderBy('nombre')->get();
+        $libre = 'ROUND(ed.cantidad_inicial - COALESCE(sd.total_salido, 0) - COALESCE(r.total_reservado, 0), 2)';
+
+        // Materiales distintos que todavía se pueden retirar, por proyecto
+        $materiales = $this->lotesConExistencias()
+            ->groupBy('e.id_tipoproyecto')
+            ->selectRaw("e.id_tipoproyecto, COUNT(DISTINCT CASE WHEN $libre > 0 THEN ed.id_material END) as materiales")
+            ->pluck('materiales', 'id_tipoproyecto');
+
+        // Sin material libre no hay nada que retirar: esos proyectos no salen en la lista
+        $proyectosCerrados = TipoProyecto::where('transferido', 1)->orderBy('nombre')->get()
+            ->each(fn ($p) => $p->materiales_libres = (int) ($materiales[$p->id] ?? 0))
+            ->where('materiales_libres', '>', 0);
         $proyectosActivos  = TipoProyecto::where('transferido', 0)->orderBy('nombre')->get();
         $departamentos     = Departamentos::orderBy('nombre')->get();
 
@@ -921,11 +932,10 @@ class SalidasController extends Controller
 
 
 
-    public function materialesDisponiblesCerrado(Request $request)
+    /** Lotes con lo salido (menos reingresos) y lo reservado: base de lo disponible en los proyectos cerrados. */
+    private function lotesConExistencias()
     {
-        $idProyecto = $request->id_proyecto;
-
-        $materiales = DB::table('entradas_detalle as ed')
+        return DB::table('entradas_detalle as ed')
             ->join('entradas as e', 'e.id', '=', 'ed.id_entradas')
             ->join('materiales as m', 'm.id', '=', 'ed.id_material')
             ->leftJoin('unidadmedida as um', 'um.id', '=', 'm.id_medida')
@@ -944,7 +954,15 @@ class SalidasController extends Controller
             ->leftJoin(DB::raw('(
             SELECT id_entrada_detalle, SUM(cantidad) as total_reservado
             FROM reservas WHERE despachado = 0 GROUP BY id_entrada_detalle
-        ) as r'), 'r.id_entrada_detalle', '=', 'ed.id')
+        ) as r'), 'r.id_entrada_detalle', '=', 'ed.id');
+    }
+
+
+    public function materialesDisponiblesCerrado(Request $request)
+    {
+        $idProyecto = $request->id_proyecto;
+
+        $materiales = $this->lotesConExistencias()
             ->where('e.id_tipoproyecto', $idProyecto)
             ->selectRaw('
             ed.id as id_entrada_detalle,
